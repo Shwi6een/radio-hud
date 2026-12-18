@@ -72,12 +72,12 @@
   .no-anim .st, .no-anim .st::after { transition: none !important; }
 
   /* Name */
-  #meta { text-align: center; margin-top: 6px; min-height: 92px; transition: opacity 0.15s; }
+  #meta { text-align: center; margin-top: 6px; min-height: 66px; transition: opacity 0.15s; }
   #meta.fade { opacity: 0; }
   #name { font-size: 30px; font-weight: 700; letter-spacing: 0.03em; line-height: 1.1; }
-  #part { font-size: 17px; font-weight: 500; color: var(--dim); letter-spacing: 0.06em; margin-top: 4px; }
+  #part { display: none; }
   #hlName {
-    font-size: 20px; font-weight: 600; color: #ffc23a; letter-spacing: 0.02em; margin-top: 4px;
+    font-size: 20px; font-weight: 600; color: #ffc23a; letter-spacing: 0.02em; margin-top: 6px; min-height: 26px;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   #hlName::before { content: "\266A  "; }
@@ -248,7 +248,39 @@ const STATIONS = [
   // (all parts together), like "3:40" or "1:04:19". Example:
   //   highlights: [["4:00", "Artist - Song"], ["7:30", "Artist - Song"]]
   // The buttons next to the 15s buttons jump between them, and the current name shows under the station.
-  { id: "Cocoteo_FM",              parts: 3, highlights: [] },
+  // offset: seconds added to every highlight time of that station (use it if the file runs a few seconds late or early).
+  { id: "Cocoteo_FM", parts: 3, offset: 0, highlights: [
+    ["0:00", "X - Jhayco"],
+    ["3:09", "Hecho Para Ti - Latin Mafia / Omar Apollo"],
+    ["5:39", "Suave Mix Blass Remix - Calle 13"],
+    ["9:28", "Ni Le Cabe - Young Miko"],
+    ["14:12", "Mariposas En El Estomago - Rainao / El Laberinto del Coco"],
+    ["17:48", "Eoo - Bad Bunny"],
+    ["21:22", "Sin Dormir - Slow Jamz"],
+    ["24:45", "Malvada - BB Trickz"],
+    ["26:53", "Celos - Tokischa / Bulin 47"],
+    ["30:50", "Si Es Trucho Es Trucho - Axel Rulay / Farruko / El Alfa"],
+    ["34:53", "Girl - Myke Towers"],
+    ["39:25", "Sandunguea - Arca"],
+    ["43:49", "Suzuki - Fuerza Regida"],
+    ["45:35", "Se Me Nota - Chimbala / Omega / Bone"],
+    ["48:36", "Macacoa - Rauw Alejandro"],
+    ["51:37", "Intocable - Don Omar"],
+    ["54:43", "Canalla - Romeo Santos / El Chaval de la Bachata"],
+    ["59:37", "Pepas - Farruko"],
+    ["1:04:35", "El Makinon - Karol G / Mariah Angeliq"],
+    ["1:07:49", "La Mama De La Mama - El Alfa / El Cherry Scom / CJ"],
+    ["1:13:01", "Otra Noche En Miami - Bad Bunny"],
+    ["1:16:55", "Amanece - Anuel AA / Haze"],
+    ["1:20:15", "Nuestra Cancion - Elvis Crespo"],
+    ["1:25:09", "La Pari - MJ Nebreda"],
+    ["1:27:58", "Chorrito Pa Las Animas - Feid"],
+    ["1:30:44", "Largate - Kali Uchis / Helado Negro"],
+    ["1:35:27", "Besito - Judeline"],
+    ["1:38:34", "Candy - Rosalía"],
+    ["1:41:43", "Mojabi Ghost - Bad Bunny / Tainy"],
+    ["1:46:40", "Dumbai - Ca7riel / Paco Amoroso"],
+  ] },
   { id: "Dirty_South_Classics_FM", parts: 4, highlights: [] },
   { id: "Flash_FM",                parts: 7, highlights: [] },
   { id: "The_Chamber_FM",          parts: 3, highlights: [] },
@@ -406,7 +438,7 @@ function updateSession() {
   const st = STATIONS[loadedIdx];
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: hlShown || displayName(st), artist: hlShown ? displayName(st) : "Part " + part + "/" + st.parts, album: "Radio",
+      title: hlShown || displayName(st), artist: hlShown ? displayName(st) : "Radio", album: "Radio",
       artwork: [{ src: iconUrl(st), sizes: "256x256", type: "image/png" }],
     });
   } catch (e) {}
@@ -528,10 +560,11 @@ $("#fwd15").addEventListener("click", () => skip(15));
 const HL_RESTART = 3;   // seconds: press "previous" within this time of a highlight's start to go to the one before
 const parseT = (s) => { if (typeof s === "number") return s; let t = 0; for (const x of String(s).trim().split(":")) t = t * 60 + (Number(x) || 0); return t; };
 function hlItems(st) {
+  const off = Number(st.offset) || 0;
   return (st.highlights || []).map((h) => {
-    if (Array.isArray(h)) return { t: parseT(h[0]), name: String(h[1] || "") };
-    if (h && typeof h === "object") return { t: parseT(h.t), name: String(h.name || "") };
-    return { t: parseT(h), name: "" };
+    if (Array.isArray(h)) return { t: parseT(h[0]) + off, name: String(h[1] || "") };
+    if (h && typeof h === "object") return { t: parseT(h.t) + off, name: String(h.name || "") };
+    return { t: parseT(h) + off, name: "" };
   }).filter((h) => isFinite(h.t) && h.t >= 0).sort((a, b) => a.t - b.t);
 }
 const hlList = (st) => hlItems(st).map((h) => h.t);
