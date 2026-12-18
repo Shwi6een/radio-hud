@@ -134,6 +134,20 @@
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   }
   #status { font-size: 15px; color: var(--dim); letter-spacing: 0.03em; }
+  #leftbox { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  #live {
+    display: inline-flex; align-items: center; gap: 8px; flex: none;
+    border: 1.5px solid rgba(255,255,255,0.35); background: transparent; color: rgba(255,255,255,0.65);
+    font-family: inherit; font-weight: 700; letter-spacing: 0.14em; cursor: pointer;
+    -webkit-appearance: none; appearance: none; transition: background 0.2s, color 0.2s, border-color 0.2s;
+  }
+  #live .ldot { border-radius: 50%; background: rgba(255,255,255,0.5); }
+  #live.on { border-color: transparent; background: rgba(255,59,48,0.18); color: #ff5a4f; cursor: default; }
+  #live.on .ldot { background: #ff3b30; animation: livepulse 1.6s ease-in-out infinite; }
+  @keyframes livepulse { 50% { opacity: 0.35; } }
+  #live { height: 36px; padding: 0 16px; border-radius: 18px; font-size: 18px; }
+  #live .ldot { width: 10px; height: 10px; }
+  #live:not(.on):hover { background: rgba(255,255,255,0.12); color: #fff; border-color: #fff; }
   #play {
     position: relative; width: 50px; height: 50px; border-radius: 50%;
     background: #fff; color: #000; border: 0; padding: 0; cursor: pointer;
@@ -212,7 +226,7 @@
   </div>
 
   <div id="controls">
-    <div id="status"></div>
+    <div id="leftbox"><button id="live" class="on" aria-label="Playing live"><span class="ldot"></span>LIVE</button><span id="status"></span></div>
     <div id="transport">
     <div class="hl" id="hlPrev" role="button" aria-label="Previous highlight"><svg viewBox="0 0 24 24" fill="#fff"><rect x="4.5" y="5" width="2.8" height="14" rx="1"/><path d="M19.5 5.9v12.2a.8.8 0 0 1-1.25.66l-8.6-6.1a.8.8 0 0 1 0-1.32l8.6-6.1a.8.8 0 0 1 1.25.66z"/></svg></div>
     <div class="skip" id="back15" role="button" aria-label="Back 15 seconds"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 8.5A10 10 0 1 1 6 16"/><polyline points="9.5 3.5 9.5 8.5 14.5 8.5"/><text x="16" y="20.5" text-anchor="middle" fill="#fff" stroke="none" font-size="11.5" font-weight="700" font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif">15</text></svg></div>
@@ -255,12 +269,13 @@ const AUTOPLAY = true;
 // Icons: icons/<id>.png. The shown name is the id with "_" turned into spaces.
 // Add  name: "Other Name"  to a line to show a different name.
 const STATIONS = [
+  // lengths: the exact length of each part in seconds (from durations.html). The live broadcast depends on them.
   // highlights: [time, name] pairs. The time counts from the start of the whole song
   // (all parts together), like "3:40" or "1:04:19". Example:
   //   highlights: [["4:00", "Song - Artist"], ["7:30", "Song - Artist"]]
   // The buttons next to the 15s buttons jump between them, and the current name shows under the station.
   // offset: seconds added to every highlight time of that station (use it if the file runs a few seconds late or early).
-  { id: "Cocoteo_FM", parts: 3, offset: 0, highlights: [
+  { id: "Cocoteo_FM", parts: 3, lengths: [2955.979, 3024.21, 567.786], offset: 0, highlights: [
     ["0:00", "X - Jhayco"],
     ["3:21", "Hecho Para Ti - Latin Mafia / Omar Apollo"],
     ["5:50", "Suave Mix Blass Remix - Calle 13"],
@@ -292,7 +307,7 @@ const STATIONS = [
     ["1:41:35", "Mojabi Ghost - Bad Bunny / Tainy"],
     ["1:46:45", "Dumbai - Ca7riel / Paco Amoroso"],
   ] },
-  { id: "Dirty_South_Classics_FM", parts: 4, offset: 0, highlights: [
+  { id: "Dirty_South_Classics_FM", parts: 4, lengths: [2996.021, 3040.299, 2985.154, 1431.47], offset: 0, highlights: [
     ["0:00", "Big Pimpin - Jay-Z / UGK"],
     ["4:39", "Skrilla - Kodak Black"],
     ["8:13", "What U Gon Do - Lil Jon / Eastside Boyz / Lil Scrappy"],
@@ -333,7 +348,7 @@ const STATIONS = [
     ["2:46:46", "Push It - Rick Ross"],
     ["2:50:30", "Helluvalife - Gorilla Zoe / Gucci Mane / OJ da Juiceman"],
   ] },
-  { id: "Flash_FM", parts: 7, offset: 0, highlights: [
+  { id: "Flash_FM", parts: 7, lengths: [2982.307, 3013.314, 3006.862, 2969.272, 2971.519, 3050.408, 2708.126], offset: 0, highlights: [
     ["0:00", "Hold On Were Going Home - Drake"],
     ["3:26", "Someday - Mariah Carey"],
     ["7:28", "Good 4 U - Olivia Rodrigo"],
@@ -415,7 +430,7 @@ const STATIONS = [
     ["5:36:20", "People Watching - Sam Fender"],
     ["5:41:24", "Show Me Love - Robyn"],
   ] },
-  { id: "The_Chamber_FM", parts: 3, offset: 0, highlights: [
+  { id: "The_Chamber_FM", parts: 3, lengths: [3031.104, 2974.705, 635.179], offset: 0, highlights: [
     ["0:00", "Seek And Destroy - Metallica"],
     ["7:17", "Panorama - Voivod"],
     ["10:27", "Master Of Puppets - Metallica"],
@@ -439,7 +454,7 @@ const STATIONS = [
     ["1:40:49", "Freewheel Burning - Judas Priest"],
     ["1:46:26", "The Trooper - Iron Maiden"],
   ] },
-  { id: "The_Vault_FM", parts: 2, offset: 0, highlights: [
+  { id: "The_Vault_FM", parts: 2, lengths: [3020.045, 1994.974], offset: 0, highlights: [
     ["0:00", "XTC - DJ Koze"],
     ["4:31", "Nothing But You (DJ Tennis Remix) - Bob Moses"],
     ["7:12", "Simulation (Mano Le Tough Remix) - Róisín Murphy"],
@@ -464,7 +479,7 @@ const STATIONS = [
     ["1:15:39", "Bismuth - Renato Cohen"],
     ["1:18:29", "West Coast (Solomun Remix) - Lana Del Rey"],
   ] },
-  { id: "Thrillbilly_Mud_Club_FM", parts: 2, offset: 0, highlights: [
+  { id: "Thrillbilly_Mud_Club_FM", parts: 2, lengths: [3016.449, 2004.57], offset: 0, highlights: [
     ["0:00", "White Tee - Dem Franchize Boyz"],
     ["3:50", "Seek And Destroy - Metallica"],
     ["10:53", "Freak On A Leash - Korn"],
@@ -486,7 +501,7 @@ const STATIONS = [
     ["1:15:37", "Shorty Wanna Ride - Young Buck"],
     ["1:20:07", "Knuck If You Buck Dsc - Crime Mob / Lil Scrappy"],
   ] },
-  { id: "VCRR_FM", parts: 6, offset: 0, highlights: [
+  { id: "VCRR_FM", parts: 6, lengths: [2938.651, 3008.241, 3029.949, 3062.576, 2964.904, 1102.504], offset: 0, highlights: [
     ["0:00", "Dont Chart - Cardi B"],
     ["2:43", "Mo Bamba - Sheck Wes"],
     ["5:44", "2 Phones - Kevin Gates"],
@@ -606,6 +621,7 @@ let wantPlay = false;
 let switchTimer = null;
 
 function partDur(st, p) {
+  if (st.lengths && st.lengths[p - 1] > 0) return st.lengths[p - 1];
   const d = durs[st.id + "_p" + p];
   return d && isFinite(d) && d > 0 ? d : PART_SECONDS_GUESS;
 }
@@ -673,6 +689,7 @@ audio.addEventListener("waiting", () => setBuffering(true));
 audio.addEventListener("playing", () => { setBuffering(false); setStatus(""); });
 audio.addEventListener("canplay", () => { if (audio.paused && !wantPlay) setBuffering(false); });
 audio.addEventListener("ended", () => {
+  if (live) { syncLive(true); return; }
   const st = STATIONS[loadedIdx];
   const np = part < st.parts ? part + 1 : 1;
   positions[st.id] = { part: np, time: 0 };
@@ -742,6 +759,8 @@ function globalNow() {
 }
 
 function togglePlay() {
+  if (live && (audio.paused || audio.error)) { syncLive(true); return; }
+  if (!audio.paused) leaveLive();
   if (loadedIdx !== cur) { loadStation(cur, true); return; }
   if (audio.error) { loadPart(part, (positions[STATIONS[cur].id] || {}).time || 0, true); return; }
   if (audio.paused) { setBuffering(true); doPlay(); } else { wantPlay = false; audio.pause(); }
@@ -800,6 +819,7 @@ function renderMeta(animate) {
 }
 
 function go(step) {
+  leaveLive();
   cur = wrap(cur + step);
   renderCarousel();
   renderMeta(true);
@@ -820,6 +840,7 @@ function setBuffering(on) { $("#play").classList.toggle("buffering", !!on); }
 function setStatus(t) { $("#status").textContent = t; }
 $("#play").addEventListener("click", togglePlay);
 function skip(sec) {
+  leaveLive();
   if (loadedIdx !== cur) { loadStation(cur, !audio.paused || wantPlay); return; }
   const st = STATIONS[loadedIdx];
   const total = totalDur(st);
@@ -864,6 +885,7 @@ function renderHlName(st, now) {
   if (typeof updateSession === "function") updateSession();
 }
 function hlGo(t) {
+  leaveLive();
   wantPlay = true;
   seekGlobal(t);
   if (audio.paused && audio.readyState >= 1 && !audio.error) { setBuffering(true); doPlay(); }
@@ -908,6 +930,66 @@ function renderMarks(st, total) {
 }
 
 
+
+/* ---------- Live broadcast ----------
+   One endless broadcast that plays every station in carousel order, start to end,
+   then starts again. Its position comes from the clock, so everyone hears the same thing. */
+const LIVE_EPOCH = Date.UTC(2026, 11, 19, 0, 0, 0) / 1000;   // when the very first loop started
+const LIVE_TOLERANCE = 3;                                     // seconds of drift before resyncing
+let live = true;
+function livePoint() {
+  const totals = STATIONS.map(totalDur);
+  const cycle = totals.reduce((a, b) => a + b, 0);
+  let t = (((Date.now() / 1000 - LIVE_EPOCH) % cycle) + cycle) % cycle;
+  for (let i = 0; i < totals.length; i++) {
+    if (t < totals[i]) return { i: i, t: t };
+    t -= totals[i];
+  }
+  return { i: 0, t: 0 };
+}
+function loadStationAt(i, sec, play) {
+  clearTimeout(switchTimer);
+  savePos();
+  loadedIdx = i;
+  store.set("station", i);
+  const st = STATIONS[i];
+  let acc = 0, p = 1;
+  for (p = 1; p < st.parts; p++) { const d = partDur(st, p); if (sec < acc + d) break; acc += d; }
+  loadPart(p, sec - acc, play);
+}
+function updateLiveUI() {
+  const el = $("#live");
+  el.classList.toggle("on", live);
+  el.setAttribute("aria-label", live ? "Playing live" : "Go live");
+}
+function syncLive(play) {
+  const L = livePoint();
+  if (L.i !== cur) { cur = L.i; renderCarousel(); renderMeta(true); store.set("station", cur); }
+  if (loadedIdx !== L.i) { loadStationAt(L.i, L.t, play); return; }
+  wantPlay = play;
+  seekGlobal(L.t);
+  if (play && audio.paused && audio.readyState >= 1 && !audio.error) { setBuffering(true); doPlay(); }
+}
+function goLive() {
+  live = true;
+  updateLiveUI();
+  syncLive(true);
+}
+function leaveLive() {
+  if (!live) return;
+  live = false;
+  updateLiveUI();
+}
+function liveCheck() {
+  if (!live || loadedIdx < 0) return;
+  const L = livePoint();
+  const playing = !audio.paused || wantPlay;
+  if (L.i !== loadedIdx) { syncLive(playing); return; }
+  if (!audio.paused && audio.readyState >= 3 && Math.abs(globalNow() - L.t) > LIVE_TOLERANCE) seekGlobal(L.t);
+}
+$("#live").addEventListener("click", () => { if (!live) goLive(); });
+setInterval(liveCheck, 1000);
+
 /* ---------- UI: seek bar ---------- */
 const track = $("#track");
 let dragging = false, hovering = false, previewFrac = 0;
@@ -948,7 +1030,7 @@ function endDrag(commit) {
   if (!dragging) return;
   dragging = false;
   track.classList.remove("drag");
-  if (commit) seekGlobal(previewFrac * totalDur(seekStation()));
+  if (commit) { leaveLive(); seekGlobal(previewFrac * totalDur(seekStation())); }
   hidePreview();
 }
 track.addEventListener("pointerup", () => endDrag(true));
@@ -1035,7 +1117,8 @@ setVolume(audio.volume, false);
 renderCarousel();
 renderMeta(false);
 requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
-loadStation(cur, AUTOPLAY);
+updateLiveUI();
+syncLive(AUTOPLAY);
 requestAnimationFrame(tick);
 setInterval(savePos, 5000);
 addEventListener("pagehide", savePos);
