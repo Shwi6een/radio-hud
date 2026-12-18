@@ -9,7 +9,7 @@
 <title>Radio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Lalezar&display=swap" rel="stylesheet">
 <style>
   :root {
     --ink: #ffffff;
@@ -160,11 +160,18 @@
     #controls { gap: 26px; margin: 8px 0 4px; }
     #play { width: 64px; height: 64px; }
   }
+  #credit {
+    position: fixed; z-index: 5; pointer-events: none;
+    top: calc(env(safe-area-inset-top) + 10px); left: calc(env(safe-area-inset-left) + 16px);
+    font-size: 14px; font-weight: 500; letter-spacing: 0.04em; color: rgba(255,255,255,0.5);
+  }
+  #credit bdi { color: rgba(255,255,255,0.85); font-family: "Lalezar", Tahoma, Arial, sans-serif; font-size: 19px; margin-left: 2px; }
   @media (prefers-reduced-motion: reduce) { .st, .st::after, #meta, #glow { transition: none; } }
 </style>
 </head>
 <body>
 <div id="glow"></div>
+<div id="credit">Created by : <bdi>شويطين</bdi></div>
 <div id="app">
   <div id="carousel" class="no-anim"></div>
 
