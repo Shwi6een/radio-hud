@@ -23,16 +23,16 @@
     -webkit-tap-highlight-color: transparent;
   }
   #stage {
-    position: absolute; left: 50%; top: 50%;
-    width: 1400px; height: 250px;
-    transform: translate(-50%, -50%);
+    position: absolute; left: 0; top: 0;
+    width: 1530px; height: 280px;
+    transform-origin: 0 0;
   }
 
   /* Carousel */
-  #carousel { position: absolute; left: 0; top: 6px; width: 1400px; height: 112px; }
+  #carousel { position: absolute; left: 0; right: 0; top: 6px; height: 136px; }
   .st {
     position: absolute; left: 50%; top: 4px;
-    width: 104px; height: 104px; margin-left: -52px;
+    width: 128px; height: 128px; margin-left: -64px;
     border-radius: 8px; cursor: pointer;
     transition: transform 0.45s var(--ease), opacity 0.45s var(--ease);
     will-change: transform, opacity;
@@ -43,7 +43,7 @@
   }
   .st .fallback {
     display: flex; align-items: center; justify-content: center; text-align: center;
-    background: #222; font-weight: 600; font-size: 18px; line-height: 1.05; padding: 8px; box-sizing: border-box;
+    background: #222; font-weight: 600; font-size: 22px; line-height: 1.05; padding: 8px; box-sizing: border-box;
   }
   .st::after {
     content: ""; position: absolute; inset: -5px; border-radius: 11px;
@@ -53,32 +53,32 @@
   .no-anim .st, .no-anim .st::after { transition: none !important; }
 
   .arrow {
-    position: absolute; top: 36px; left: 50%;
-    width: 40px; height: 40px; margin-left: -20px;
+    position: absolute; top: 46px; left: 50%;
+    width: 44px; height: 44px; margin-left: -22px;
     border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.45);
     box-sizing: border-box; display: flex; align-items: center; justify-content: center;
     cursor: pointer; z-index: 20; background: rgba(0,0,0,0.35);
     transition: background 0.15s, border-color 0.15s, transform 0.15s;
   }
-  .arrow svg { width: 22px; height: 22px; }
+  .arrow svg { width: 24px; height: 24px; }
   .arrow:hover { background: rgba(255,255,255,0.14); border-color: #fff; }
-  #prev { transform: translateX(-215px); }
-  #next { transform: translateX(215px); }
-  #prev:active { transform: translateX(-215px) scale(0.92); }
-  #next:active { transform: translateX(215px) scale(0.92); }
+  #prev { transform: translateX(-262px); }
+  #next { transform: translateX(262px); }
+  #prev:active { transform: translateX(-262px) scale(0.92); }
+  #next:active { transform: translateX(262px) scale(0.92); }
 
   /* Name under the selected icon */
   #meta {
-    position: absolute; left: 0; right: 0; top: 122px; height: 26px;
+    position: absolute; left: 0; right: 0; top: 148px; height: 28px;
     text-align: center; white-space: nowrap; transition: opacity 0.15s;
   }
   #meta.fade { opacity: 0; }
-  #name { font-size: 20px; font-weight: 600; letter-spacing: 0.04em; }
-  #part { font-size: 15px; font-weight: 500; color: var(--dim); margin-left: 10px; letter-spacing: 0.06em; }
+  #name { font-size: 22px; font-weight: 600; letter-spacing: 0.04em; }
+  #part { font-size: 16px; font-weight: 500; color: var(--dim); margin-left: 10px; letter-spacing: 0.06em; }
 
   /* Seek bar */
   #seek {
-    position: absolute; left: 40px; right: 40px; top: 158px; height: 26px;
+    position: absolute; left: 40px; right: 40px; top: 186px; height: 26px;
     display: flex; align-items: center; gap: 14px;
   }
   .time {
@@ -113,7 +113,7 @@
 
   /* Controls */
   #controls {
-    position: absolute; left: 40px; right: 40px; top: 192px; height: 52px;
+    position: absolute; left: 40px; right: 40px; top: 220px; height: 52px;
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   }
   #status { font-size: 15px; color: var(--dim); letter-spacing: 0.03em; }
@@ -221,7 +221,7 @@ const STATIONS = [
 /* ============================================== */
 
 const N = STATIONS.length;
-const SPACING = 122;
+const SPACING = 150;
 const $ = (s) => document.querySelector(s);
 
 const store = {
@@ -557,10 +557,29 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
-/* ---------- Fit the 1400x250 design to the media size ---------- */
+/* ---------- Fit the design to the HUD face ----------
+   Second Life renders the page at a power-of-two size (2048x256) and then
+   stretches it onto the HUD. The script passes the HUD's real shape as ?a=,
+   so the page pre-squeezes itself and looks right once stretched. */
+const DESIGN_H = 280;
+const FACE_ASPECT = Number(new URLSearchParams(location.search).get("a")) || 0;
 function fit() {
-  const s = Math.min(innerWidth / 1400, innerHeight / 250);
-  $("#stage").style.transform = "translate(-50%, -50%) scale(" + s + ")";
+  const stage = $("#stage");
+  let w, sx, sy, left = 0, top = 0;
+  if (FACE_ASPECT > 0) {
+    w = DESIGN_H * FACE_ASPECT;
+    sx = innerWidth / w;
+    sy = innerHeight / DESIGN_H;
+  } else {
+    w = DESIGN_H * 5.47;
+    sx = sy = Math.min(innerWidth / w, innerHeight / DESIGN_H);
+    left = (innerWidth - w * sx) / 2;
+    top = (innerHeight - DESIGN_H * sy) / 2;
+  }
+  stage.style.width = w + "px";
+  stage.style.left = left + "px";
+  stage.style.top = top + "px";
+  stage.style.transform = "scale(" + sx + "," + sy + ")";
 }
 addEventListener("resize", fit);
 
