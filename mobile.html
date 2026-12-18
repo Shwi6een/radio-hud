@@ -18,7 +18,7 @@
     --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
     --icon: min(60vw, 42vh, 300px);
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; touch-action: manipulation; }
   html, body {
     margin: 0; height: 100%; background: #000; color: var(--ink);
     font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
@@ -72,10 +72,16 @@
   .no-anim .st, .no-anim .st::after { transition: none !important; }
 
   /* Name */
-  #meta { text-align: center; margin-top: 6px; min-height: 64px; transition: opacity 0.15s; }
+  #meta { text-align: center; margin-top: 6px; min-height: 92px; transition: opacity 0.15s; }
   #meta.fade { opacity: 0; }
   #name { font-size: 30px; font-weight: 700; letter-spacing: 0.03em; line-height: 1.1; }
   #part { font-size: 17px; font-weight: 500; color: var(--dim); letter-spacing: 0.06em; margin-top: 4px; }
+  #hlName {
+    font-size: 20px; font-weight: 600; color: #ffc23a; letter-spacing: 0.02em; margin-top: 4px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #hlName::before { content: "\266A  "; }
+  #hlName.empty { visibility: hidden; }
 
   /* Station arrows */
   #nav { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 10px; }
@@ -117,13 +123,22 @@
   }
 
   /* Controls */
-  #controls { display: flex; justify-content: center; align-items: center; gap: 36px; margin: 14px 0 8px; }
+  #controls { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 14px 0 8px; }
   .skip {
     width: 60px; height: 60px; border-radius: 50%; cursor: pointer;
     display: flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.15s;
   }
   .skip:active { transform: scale(0.88); background: rgba(255,255,255,0.12); }
   .skip svg { width: 52px; height: 52px; }
+  .hl {
+    width: 46px; height: 46px; border-radius: 50%; cursor: pointer; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, transform 0.12s, opacity 0.2s;
+  }
+  .hl svg { width: 30px; height: 30px; }
+  .hl:active { transform: scale(0.88); background: rgba(255,255,255,0.12); }
+  .hl.off { opacity: 0.3; }
+  #marks .mk { position: absolute; top: 12px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #ffc23a; pointer-events: none; }
   #play {
     position: relative; width: 80px; height: 80px; border-radius: 50%;
     background: #fff; border: 0; padding: 0; cursor: pointer;
@@ -176,7 +191,7 @@
   <div id="carousel" class="no-anim"></div>
 
   <div id="side">
-    <div id="meta"><div id="name"></div><div id="part"></div></div>
+    <div id="meta"><div id="name"></div><div id="hlName" class="empty"></div><div id="part"></div></div>
 
     <div id="nav">
       <div class="arrow" id="prev" role="button" aria-label="Previous station">
@@ -191,12 +206,14 @@
     <div id="track">
       <div class="rail"></div>
       <div class="fill" id="seekFill"></div>
+      <div id="marks"></div>
       <div class="thumb" id="seekThumb"></div>
       <div id="bubble">0:00</div>
     </div>
     <div id="times"><span id="tLeft">0:00</span><span id="tRight">-0:00</span></div>
 
     <div id="controls">
+      <div class="hl" id="hlPrev" role="button" aria-label="Previous highlight"><svg viewBox="0 0 24 24" fill="#fff"><rect x="4.5" y="5" width="2.8" height="14" rx="1"/><path d="M19.5 5.9v12.2a.8.8 0 0 1-1.25.66l-8.6-6.1a.8.8 0 0 1 0-1.32l8.6-6.1a.8.8 0 0 1 1.25.66z"/></svg></div>
       <div class="skip" id="back15" role="button" aria-label="Back 15 seconds">
         <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 8.5A10 10 0 1 1 6 16"/><polyline points="9.5 3.5 9.5 8.5 14.5 8.5"/><text x="16" y="20.5" text-anchor="middle" fill="#fff" stroke="none" font-size="11" font-weight="700" font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif">15</text></svg>
       </div>
@@ -207,6 +224,7 @@
       <div class="skip" id="fwd15" role="button" aria-label="Forward 15 seconds">
         <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 8.5A10 10 0 1 0 26 16"/><polyline points="22.5 3.5 22.5 8.5 17.5 8.5"/><text x="16" y="20.5" text-anchor="middle" fill="#fff" stroke="none" font-size="11" font-weight="700" font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif">15</text></svg>
       </div>
+      <div class="hl" id="hlNext" role="button" aria-label="Next highlight"><svg viewBox="0 0 24 24" fill="#fff"><rect x="16.7" y="5" width="2.8" height="14" rx="1"/><path d="M4.5 5.9v12.2a.8.8 0 0 0 1.25.66l8.6-6.1a.8.8 0 0 0 0-1.32l-8.6-6.1a.8.8 0 0 0-1.25.66z"/></svg></div>
     </div>
 
     <div id="status"></div>
@@ -226,13 +244,17 @@ const AUDIO_BASE = "https://pub-99387de6a5e24438aea0459654341266.r2.dev";
 const ICON_DIR = "icons/";
 const PART_SECONDS_GUESS = 3000;
 const STATIONS = [
-  { id: "Cocoteo_FM",              parts: 3 },
-  { id: "Dirty_South_Classics_FM", parts: 4 },
-  { id: "Flash_FM",                parts: 7 },
-  { id: "The_Chamber_FM",          parts: 3 },
-  { id: "The_Vault_FM",            parts: 2 },
-  { id: "Thrillbilly_Mud_Club_FM", parts: 2 },
-  { id: "VCRR_FM",                 parts: 6 },
+  // highlights: [time, name] pairs. The time counts from the start of the whole song
+  // (all parts together), like "3:40" or "1:04:19". Example:
+  //   highlights: [["4:00", "Artist - Song"], ["7:30", "Artist - Song"]]
+  // The buttons next to the 15s buttons jump between them, and the current name shows under the station.
+  { id: "Cocoteo_FM",              parts: 3, highlights: [] },
+  { id: "Dirty_South_Classics_FM", parts: 4, highlights: [] },
+  { id: "Flash_FM",                parts: 7, highlights: [] },
+  { id: "The_Chamber_FM",          parts: 3, highlights: [] },
+  { id: "The_Vault_FM",            parts: 2, highlights: [] },
+  { id: "Thrillbilly_Mud_Club_FM", parts: 2, highlights: [] },
+  { id: "VCRR_FM",                 parts: 6, highlights: [] },
 ];
 /* ============================================== */
 
@@ -384,7 +406,7 @@ function updateSession() {
   const st = STATIONS[loadedIdx];
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: displayName(st), artist: "Part " + part + "/" + st.parts, album: "Radio",
+      title: hlShown || displayName(st), artist: hlShown ? displayName(st) : "Part " + part + "/" + st.parts, album: "Radio",
       artwork: [{ src: iconUrl(st), sizes: "256x256", type: "image/png" }],
     });
   } catch (e) {}
@@ -502,6 +524,78 @@ $("#play").addEventListener("click", togglePlay);
 $("#back15").addEventListener("click", () => skip(-15));
 $("#fwd15").addEventListener("click", () => skip(15));
 
+/* ---------- Highlights ---------- */
+const HL_RESTART = 3;   // seconds: press "previous" within this time of a highlight's start to go to the one before
+const parseT = (s) => { if (typeof s === "number") return s; let t = 0; for (const x of String(s).trim().split(":")) t = t * 60 + (Number(x) || 0); return t; };
+function hlItems(st) {
+  return (st.highlights || []).map((h) => {
+    if (Array.isArray(h)) return { t: parseT(h[0]), name: String(h[1] || "") };
+    if (h && typeof h === "object") return { t: parseT(h.t), name: String(h.name || "") };
+    return { t: parseT(h), name: "" };
+  }).filter((h) => isFinite(h.t) && h.t >= 0).sort((a, b) => a.t - b.t);
+}
+const hlList = (st) => hlItems(st).map((h) => h.t);
+function hlAt(st, now) {
+  let c = null;
+  for (const h of hlItems(st)) if (h.t <= now + 0.5) c = h;
+  return c;
+}
+let hlShown = null;
+function renderHlName(st, now) {
+  const h = st === STATIONS[cur] ? hlAt(st, now) : null;
+  const name = h ? h.name : "";
+  if (name === hlShown) return;
+  hlShown = name;
+  const el = $("#hlName");
+  el.textContent = name;
+  el.classList.toggle("empty", !name);
+  if (typeof updateSession === "function") updateSession();
+}
+function hlGo(t) {
+  wantPlay = true;
+  seekGlobal(t);
+  if (audio.paused && audio.readyState >= 1 && !audio.error) { setBuffering(true); doPlay(); }
+}
+function hlNextGo() {
+  if (loadedIdx !== cur) loadStation(cur, true);
+  const list = hlList(STATIONS[cur]);
+  const now = globalNow();
+  const t = list.find((x) => x > now + 0.5);
+  if (t !== undefined) hlGo(t);
+}
+function hlPrevGo() {
+  if (loadedIdx !== cur) loadStation(cur, true);
+  const list = hlList(STATIONS[cur]);
+  if (!list.length) return;
+  const now = globalNow();
+  let i = -1;
+  for (let k = 0; k < list.length; k++) if (list[k] <= now + 0.5) i = k;
+  if (i < 0) { hlGo(0); return; }
+  if (now - list[i] > HL_RESTART) hlGo(list[i]);
+  else hlGo(list[Math.max(0, i - 1)]);
+}
+$("#hlPrev").addEventListener("click", hlPrevGo);
+$("#hlNext").addEventListener("click", hlNextGo);
+let marksKey = "";
+function renderMarks(st, total) {
+  const key = st.id + "|" + Math.round(total);
+  if (key === marksKey) return;
+  marksKey = key;
+  const box = $("#marks");
+  box.textContent = "";
+  hlList(st).forEach((t) => {
+    if (!total || t > total) return;
+    const m = document.createElement("div");
+    m.className = "mk";
+    m.style.left = (t / total) * 100 + "%";
+    box.appendChild(m);
+  });
+  const none = !hlList(STATIONS[cur]).length;
+  $("#hlPrev").classList.toggle("off", none);
+  $("#hlNext").classList.toggle("off", none);
+}
+
+
 /* ---------- Seek bar ---------- */
 const track = $("#track");
 let dragging = false, previewFrac = 0;
@@ -548,13 +642,31 @@ const volEnd = () => { if (!volDrag) return; volDrag = false; store.set("vol", a
 vol.addEventListener("pointerup", volEnd);
 vol.addEventListener("pointercancel", volEnd);
 
+/* ---------- No double-tap zoom on iPhone ----------
+   Safari zooms on a fast second tap. Cancel the second tap's default
+   action and press the control ourselves, so quick taps still count. */
+let lastTouchEnd = 0;
+document.addEventListener("touchend", (e) => {
+  const t = Date.now();
+  if (t - lastTouchEnd < 400) {
+    const el = e.target.closest && e.target.closest(".skip, .hl, #play, .arrow, .st, .dot");
+    e.preventDefault();
+    if (el) el.click();
+  }
+  lastTouchEnd = t;
+}, { passive: false });
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: false });
+
 /* ---------- Render loop ---------- */
 let lastSession = 0;
 function tick(ts) {
   const st = seekStation();
   const total = totalDur(st);
   const sp = positions[st.id] || {};
+  renderMarks(st, total);
   const now = loadedIdx === cur ? globalNow() : partStart(st, sp.part || 1) + (sp.time || 0);
+  renderHlName(st, now);
   if (!dragging) drawSeek(total ? clamp(now / total, 0, 1) : 0);
   $("#tLeft").textContent = fmt(dragging ? previewFrac * total : now);
   $("#tRight").textContent = "-" + fmt(total - (dragging ? previewFrac * total : now));
