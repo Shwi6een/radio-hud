@@ -24,15 +24,15 @@
   }
   #stage {
     position: absolute; left: 0; top: 0;
-    width: 1600px; height: 292px;
+    width: 1600px; height: 300px;
     transform-origin: 0 0;
   }
 
   /* Carousel */
-  #carousel { position: absolute; left: 0; right: 0; top: 6px; height: 148px; }
+  #carousel { position: absolute; left: 0; right: 0; top: 6px; height: 156px; }
   .st {
     position: absolute; left: 50%; top: 4px;
-    width: 140px; height: 140px; margin-left: -70px;
+    width: 148px; height: 148px; margin-left: -74px;
     border-radius: 8px; cursor: pointer;
     transition: transform 0.45s var(--ease), opacity 0.45s var(--ease), filter 0.45s var(--ease);
     will-change: transform, opacity, filter;
@@ -53,7 +53,7 @@
   .no-anim .st, .no-anim .st::after { transition: none !important; }
 
   .arrow {
-    position: absolute; top: 52px; left: 50%;
+    position: absolute; top: 56px; left: 50%;
     width: 44px; height: 44px; margin-left: -22px;
     border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.45);
     box-sizing: border-box; display: flex; align-items: center; justify-content: center;
@@ -62,14 +62,14 @@
   }
   .arrow svg { width: 24px; height: 24px; }
   .arrow:hover { background: rgba(255,255,255,0.14); border-color: #fff; }
-  #prev { transform: translateX(-292px); }
-  #next { transform: translateX(292px); }
-  #prev:active { transform: translateX(-292px) scale(0.92); }
-  #next:active { transform: translateX(292px) scale(0.92); }
+  #prev { transform: translateX(-590px); }
+  #next { transform: translateX(590px); }
+  #prev:active { transform: translateX(-590px) scale(0.92); }
+  #next:active { transform: translateX(590px) scale(0.92); }
 
   /* Name under the selected icon */
   #meta {
-    position: absolute; left: 0; right: 0; top: 160px; height: 28px;
+    position: absolute; left: 0; right: 0; top: 168px; height: 28px;
     text-align: center; white-space: nowrap; transition: opacity 0.15s;
   }
   #meta.fade { opacity: 0; }
@@ -78,7 +78,7 @@
 
   /* Seek bar */
   #seek {
-    position: absolute; left: 40px; right: 40px; top: 198px; height: 26px;
+    position: absolute; left: 40px; right: 40px; top: 206px; height: 26px;
     display: flex; align-items: center; gap: 14px;
   }
   .time {
@@ -113,7 +113,7 @@
 
   /* Controls */
   #controls {
-    position: absolute; left: 40px; right: 40px; top: 232px; height: 52px;
+    position: absolute; left: 40px; right: 40px; top: 240px; height: 52px;
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
   }
   #status { font-size: 15px; color: var(--dim); letter-spacing: 0.03em; }
@@ -236,9 +236,9 @@ const STATIONS = [
 const N = STATIONS.length;
 // Carousel slots: center, then 1 and 2 steps to each side, then hidden.
 const VISIBLE_SIDE = 2;                    // 2 per side = 5 icons shown
-const SLOT_X       = [0, 132, 220, 300];
-const SLOT_SCALE   = [1, 0.56, 0.44, 0.38];
-const SLOT_OPACITY = [1, 0.75, 0.5, 0];
+const SLOT_X       = [0, 240, 450, 560];
+const SLOT_SCALE   = [1, 0.78, 0.62, 0.5];
+const SLOT_OPACITY = [1, 0.8, 0.6, 0];
 const $ = (s) => document.querySelector(s);
 
 const store = {
@@ -440,7 +440,7 @@ function renderCarousel() {
     const k = Math.min(a, SLOT_X.length - 1);
     el.style.transform = "translateX(" + Math.sign(o) * SLOT_X[k] + "px) scale(" + SLOT_SCALE[k] + ")";
     el.style.opacity = SLOT_OPACITY[k];
-    el.style.filter = k === 0 ? "none" : "brightness(0.7)";
+    el.style.filter = k === 0 ? "none" : "brightness(0.75)";
     el.style.zIndex = 10 - a;
     el.style.pointerEvents = a <= VISIBLE_SIDE ? "auto" : "none";
     el.classList.toggle("on", o === 0);
@@ -590,7 +590,7 @@ function tick() {
    Second Life renders the page at a power-of-two size (2048x256) and then
    stretches it onto the HUD. The script passes the HUD's real shape as ?a=,
    so the page pre-squeezes itself and looks right once stretched. */
-const DESIGN_H = 292;
+const DESIGN_H = 300;
 const FACE_ASPECT = Number(new URLSearchParams(location.search).get("a")) || 0;
 function fit() {
   const stage = $("#stage");
