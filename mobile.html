@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Radio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #ffffff;
+    --dim: rgba(255, 255, 255, 0.6);
+    --rail: rgba(255, 255, 255, 0.2);
+    --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+    --icon: min(60vw, 42vh, 300px);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; background: #000; color: var(--ink);
+    font-family: "Barlow Condensed", "Arial Narrow", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    overflow: hidden; overscroll-behavior: none;
+  }
+  #app {
+    position: relative; height: 100%;
+    display: flex; flex-direction: column;
+    padding: calc(env(safe-area-inset-top) + 12px) 22px calc(env(safe-area-inset-bottom) + 18px);
+    max-width: 560px; margin: 0 auto;
+  }
+
+  /* Soft glow from the current icon's colors */
+  #glow {
+    position: fixed; inset: -20%; z-index: 0; pointer-events: none;
+    background-size: cover; background-position: center;
+    filter: blur(70px) saturate(1.3); opacity: 0.35;
+    transition: opacity 0.6s var(--ease);
+  }
+  #glow.swap { opacity: 0; }
+  #app > * { position: relative; z-index: 1; }
+
+  /* Carousel */
+  #carousel {
+    position: relative; flex: 1 1 auto; min-height: calc(var(--icon) + 40px);
+    margin: 0 -22px; touch-action: pan-y; overflow: hidden;
+  }
+  .st {
+    position: absolute; left: 50%; top: 50%;
+    width: var(--icon); height: var(--icon);
+    margin-left: calc(var(--icon) / -2); margin-top: calc(var(--icon) / -2);
+    border-radius: 14px; cursor: pointer;
+    transition: transform 0.45s var(--ease), opacity 0.45s var(--ease), filter 0.45s var(--ease);
+    will-change: transform, opacity, filter;
+  }
+  .st img, .st .fallback {
+    width: 100%; height: 100%; border-radius: 14px; display: block;
+    object-fit: cover; pointer-events: none;
+  }
+  .st .fallback {
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    background: #222; font-weight: 600; font-size: 26px; line-height: 1.05; padding: 12px;
+  }
+  .st::after {
+    content: ""; position: absolute; inset: -6px; border-radius: 19px;
+    border: 3px solid #fff; opacity: 0; transition: opacity 0.3s var(--ease);
+  }
+  .st.on::after { opacity: 1; }
+  .no-anim .st, .no-anim .st::after { transition: none !important; }
+
+  /* Name */
+  #meta { text-align: center; margin-top: 6px; min-height: 64px; transition: opacity 0.15s; }
+  #meta.fade { opacity: 0; }
+  #name { font-size: 30px; font-weight: 700; letter-spacing: 0.03em; line-height: 1.1; }
+  #part { font-size: 17px; font-weight: 500; color: var(--dim); letter-spacing: 0.06em; margin-top: 4px; }
+
+  /* Station arrows */
+  #nav { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 10px; }
+  .arrow {
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.4);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: transform 0.12s, background 0.15s;
+  }
+  .arrow:active { transform: scale(0.9); background: rgba(255,255,255,0.12); }
+  .arrow svg { width: 24px; height: 24px; }
+  #dots { display: flex; gap: 7px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.25); transition: background 0.3s, transform 0.3s; }
+  .dot.on { background: #fff; transform: scale(1.25); }
+
+  /* Seek bar */
+  #track { position: relative; height: 40px; touch-action: none; cursor: pointer; }
+  .rail { position: absolute; left: 0; right: 0; top: 16px; height: 8px; border-radius: 4px; background: var(--rail); }
+  .fill { position: absolute; left: 0; top: 16px; height: 8px; width: 0; border-radius: 4px; background: #fff; }
+  .thumb {
+    position: absolute; top: 9px; left: 0; width: 22px; height: 22px; margin-left: -11px;
+    border-radius: 50%; background: #fff; transition: transform 0.12s;
+  }
+  #track.drag .thumb { transform: scale(1.3); }
+  #bubble {
+    position: absolute; bottom: 40px; left: 0; transform: translateX(-50%);
+    background: #fff; color: #000; font-size: 22px; font-weight: 700;
+    padding: 2px 12px; border-radius: 8px; line-height: 32px; white-space: nowrap;
+    font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; transition: opacity 0.12s;
+  }
+  #bubble::after {
+    content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px;
+    margin-left: -5px; background: #fff; transform: rotate(45deg);
+  }
+  #track.drag #bubble { opacity: 1; }
+  #times {
+    display: flex; justify-content: space-between; margin-top: -4px;
+    font-size: 16px; font-weight: 500; color: rgba(255,255,255,0.75); font-variant-numeric: tabular-nums;
+  }
+
+  /* Controls */
+  #controls { display: flex; justify-content: center; align-items: center; gap: 36px; margin: 14px 0 8px; }
+  .skip {
+    width: 60px; height: 60px; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: transform 0.12s, background 0.15s;
+  }
+  .skip:active { transform: scale(0.88); background: rgba(255,255,255,0.12); }
+  .skip svg { width: 52px; height: 52px; }
+  #play {
+    position: relative; width: 80px; height: 80px; border-radius: 50%;
+    background: #fff; border: 0; padding: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; transition: transform 0.12s;
+  }
+  #play:active { transform: scale(0.93); }
+  #play svg { width: 38px; height: 38px; }
+  #play::before {
+    content: ""; position: absolute; inset: -7px; border-radius: 50%;
+    border: 2.5px solid rgba(255,255,255,0.2); border-top-color: #fff;
+    opacity: 0; animation: spin 0.9s linear infinite; transition: opacity 0.2s;
+  }
+  #play.buffering::before { opacity: 1; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  #status { text-align: center; font-size: 15px; color: var(--dim); min-height: 20px; }
+
+  /* Volume (hidden on iPhone, which only allows the side buttons) */
+  #volume { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  #volume.hidden { display: none; }
+  #volume svg { width: 22px; height: 22px; flex: none; color: rgba(255,255,255,0.8); }
+  #vol { position: relative; flex: 1; height: 36px; touch-action: none; cursor: pointer; }
+  #vol .rail, #vol .fill { top: 15px; height: 6px; border-radius: 3px; }
+  #vol .thumb { top: 8px; width: 20px; height: 20px; margin-left: -10px; }
+
+  /* Landscape phone: icons on the left, controls on the right */
+  @media (orientation: landscape) and (max-height: 520px) {
+    :root { --icon: min(52vh, 30vw); }
+    #app { flex-direction: row; flex-wrap: wrap; max-width: none; align-content: center; column-gap: 28px;
+           padding: 10px calc(env(safe-area-inset-right) + 22px) 10px calc(env(safe-area-inset-left) + 22px); }
+    #carousel { flex: 0 0 52%; margin: 0; height: calc(100vh - 20px); min-height: 0; }
+    #side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+    #name { font-size: 26px; }
+    #controls { gap: 26px; margin: 8px 0 4px; }
+    #play { width: 64px; height: 64px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .st, .st::after, #meta, #glow { transition: none; } }
+</style>
+</head>
+<body>
+<div id="glow"></div>
+<div id="app">
+  <div id="carousel" class="no-anim"></div>
+
+  <div id="side">
+    <div id="meta"><div id="name"></div><div id="part"></div></div>
+
+    <div id="nav">
+      <div class="arrow" id="prev" role="button" aria-label="Previous station">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg>
+      </div>
+      <div id="dots"></div>
+      <div class="arrow" id="next" role="button" aria-label="Next station">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg>
+      </div>
+    </div>
+
+    <div id="track">
+      <div class="rail"></div>
+      <div class="fill" id="seekFill"></div>
+      <div class="thumb" id="seekThumb"></div>
+      <div id="bubble">0:00</div>
+    </div>
+    <div id="times"><span id="tLeft">0:00</span><span id="tRight">-0:00</span></div>
+
+    <div id="controls">
+      <div class="skip" id="back15" role="button" aria-label="Back 15 seconds">
+        <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 8.5A10 10 0 1 1 6 16"/><polyline points="9.5 3.5 9.5 8.5 14.5 8.5"/><text x="16" y="20.5" text-anchor="middle" fill="#fff" stroke="none" font-size="11" font-weight="700" font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif">15</text></svg>
+      </div>
+      <button id="play" aria-label="Play">
+        <svg id="icoPlay" viewBox="0 0 24 24" fill="#000"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2z"/></svg>
+        <svg id="icoPause" viewBox="0 0 24 24" fill="#000" style="display:none"><rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/></svg>
+      </button>
+      <div class="skip" id="fwd15" role="button" aria-label="Forward 15 seconds">
+        <svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 8.5A10 10 0 1 0 26 16"/><polyline points="22.5 3.5 22.5 8.5 17.5 8.5"/><text x="16" y="20.5" text-anchor="middle" fill="#fff" stroke="none" font-size="11" font-weight="700" font-family="Barlow Condensed, Arial Narrow, Arial, sans-serif">15</text></svg>
+      </div>
+    </div>
+
+    <div id="status"></div>
+
+    <div id="volume">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg>
+      <div id="vol"><div class="rail"></div><div class="fill" id="volFill"></div><div class="thumb" id="volThumb"></div></div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.5 7a7 7 0 0 1 0 10"/></svg>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================== Settings ================== */
+// Same bucket and same station list as index.html (the in-game HUD).
+const AUDIO_BASE = "https://pub-99387de6a5e24438aea0459654341266.r2.dev";
+const ICON_DIR = "icons/";
+const PART_SECONDS_GUESS = 3000;
+const STATIONS = [
+  { id: "Cocoteo_FM",              parts: 3 },
+  { id: "Dirty_South_Classics_FM", parts: 4 },
+  { id: "Flash_FM",                parts: 7 },
+  { id: "The_Chamber_FM",          parts: 3 },
+  { id: "The_Vault_FM",            parts: 2 },
+  { id: "Thrillbilly_Mud_Club_FM", parts: 2 },
+  { id: "VCRR_FM",                 parts: 6 },
+];
+/* ============================================== */
+
+const N = STATIONS.length;
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("rhud:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("rhud:" + k, JSON.stringify(v)); } catch (e) {} },
+};
+const wrap = (i) => ((i % N) + N) % N;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const displayName = (st) => st.name || st.id.replace(/_/g, " ");
+const partUrl = (st, p) => AUDIO_BASE + "/" + st.id + "_p" + p + ".mp3";
+const iconUrl = (st) => new URL(ICON_DIR + st.id + ".png", location.href).href;
+const pad = (n) => (n < 10 ? "0" : "") + n;
+function fmt(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h ? h + ":" + pad(m) + ":" + pad(s) : m + ":" + pad(s);
+}
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+/* ---------- State ---------- */
+const durs = store.get("durs", {});
+const positions = store.get("pos", {});
+let cur = wrap(Number(store.get("station", 0)) || 0);
+let loadedIdx = -1, part = 1, pendingSeek = 0, wantPlay = false, switchTimer = null;
+
+function partDur(st, p) { const d = durs[st.id + "_p" + p]; return d && isFinite(d) && d > 0 ? d : PART_SECONDS_GUESS; }
+function partStart(st, p) { let t = 0; for (let i = 1; i < p; i++) t += partDur(st, i); return t; }
+function totalDur(st) { return partStart(st, st.parts + 1); }
+
+/* ---------- Audio ---------- */
+const audio = new Audio();
+audio.preload = "auto";
+audio.setAttribute("playsinline", "");
+audio.volume = clamp(Number(store.get("vol", 0.8)), 0, 1);
+
+function savePos() {
+  if (loadedIdx < 0) return;
+  const st = STATIONS[loadedIdx];
+  const t = audio.readyState >= 1 ? audio.currentTime : pendingSeek;
+  positions[st.id] = { part: part, time: t || 0 };
+  store.set("pos", positions);
+}
+function loadStation(i, play) {
+  clearTimeout(switchTimer);
+  savePos();
+  loadedIdx = i;
+  store.set("station", i);
+  const st = STATIONS[i];
+  const saved = positions[st.id] || { part: 1, time: 0 };
+  loadPart(clamp(saved.part | 0 || 1, 1, st.parts), saved.time || 0, play);
+  probe(st);
+  updateSession();
+}
+function loadPart(p, t, play) {
+  const st = STATIONS[loadedIdx];
+  part = p; pendingSeek = t > 1 ? t : 0; wantPlay = play;
+  setStatus("");
+  audio.src = partUrl(st, p);
+  audio.load();
+  if (play) doPlay();
+  setBuffering(play);
+  renderMeta();
+  updateSession();
+}
+function doPlay() {
+  wantPlay = true;
+  const r = audio.play();
+  if (r && r.catch) r.catch(() => { wantPlay = false; setBuffering(false); setPlaying(false); setStatus("Tap play to start"); });
+}
+audio.addEventListener("loadedmetadata", () => {
+  const st = STATIONS[loadedIdx];
+  if (isFinite(audio.duration) && audio.duration > 0) { durs[st.id + "_p" + part] = audio.duration; store.set("durs", durs); }
+  if (pendingSeek > 0) { audio.currentTime = Math.min(pendingSeek, Math.max(0, audio.duration - 1)); pendingSeek = 0; }
+  if (wantPlay && audio.paused) doPlay();
+});
+audio.addEventListener("play", () => setPlaying(true));
+audio.addEventListener("pause", () => setPlaying(false));
+audio.addEventListener("waiting", () => setBuffering(true));
+audio.addEventListener("playing", () => { setBuffering(false); setStatus(""); });
+audio.addEventListener("canplay", () => { if (audio.paused && !wantPlay) setBuffering(false); });
+audio.addEventListener("ended", () => {
+  const st = STATIONS[loadedIdx];
+  const np = part < st.parts ? part + 1 : 1;
+  positions[st.id] = { part: np, time: 0 };
+  loadPart(np, 0, true);
+});
+audio.addEventListener("error", () => {
+  if (!audio.getAttribute("src")) return;
+  wantPlay = false; setBuffering(false); setPlaying(false);
+  setStatus("Can't load part " + part + ". Tap play to retry.");
+});
+
+let probeToken = 0;
+function probe(st) {
+  const token = ++probeToken;
+  const list = [];
+  for (let p = 1; p <= st.parts; p++) if (!durs[st.id + "_p" + p]) list.push(p);
+  (function next() {
+    if (token !== probeToken || !list.length) return;
+    const p = list.shift();
+    const a = new Audio();
+    a.preload = "metadata";
+    let done = false;
+    const fin = () => { if (done) return; done = true; a.removeAttribute("src"); try { a.load(); } catch (e) {} setTimeout(next, 150); };
+    a.addEventListener("loadedmetadata", () => { if (isFinite(a.duration) && a.duration > 0) { durs[st.id + "_p" + p] = a.duration; store.set("durs", durs); } fin(); });
+    a.addEventListener("error", fin);
+    setTimeout(fin, 15000);
+    a.src = partUrl(st, p);
+  })();
+}
+
+function seekGlobal(sec) {
+  if (loadedIdx < 0) return;
+  const st = STATIONS[loadedIdx];
+  sec = clamp(sec, 0, Math.max(0, totalDur(st) - 1));
+  let acc = 0, p = 1, local = 0;
+  for (p = 1; p <= st.parts; p++) {
+    const d = partDur(st, p);
+    if (sec < acc + d || p === st.parts) { local = sec - acc; break; }
+    acc += d;
+  }
+  if (p === part && audio.readyState >= 1) audio.currentTime = Math.min(local, Math.max(0, audio.duration - 0.5));
+  else loadPart(p, local, !audio.paused || wantPlay);
+  positions[st.id] = { part: p, time: local };
+  store.set("pos", positions);
+}
+function globalNow() {
+  if (loadedIdx < 0) return 0;
+  const st = STATIONS[loadedIdx];
+  const t = audio.readyState >= 1 ? audio.currentTime : pendingSeek;
+  return partStart(st, part) + (t || 0);
+}
+function togglePlay() {
+  if (loadedIdx !== cur) { loadStation(cur, true); return; }
+  if (audio.error) { loadPart(part, (positions[STATIONS[cur].id] || {}).time || 0, true); return; }
+  if (audio.paused) { setBuffering(true); doPlay(); } else { wantPlay = false; audio.pause(); }
+}
+function skip(sec) {
+  if (loadedIdx !== cur) { loadStation(cur, !audio.paused || wantPlay); return; }
+  seekGlobal(clamp(globalNow() + sec, 0, totalDur(STATIONS[loadedIdx]) - 1));
+}
+
+/* ---------- Lock screen / Control Center ---------- */
+function updateSession() {
+  if (!("mediaSession" in navigator) || loadedIdx < 0) return;
+  const st = STATIONS[loadedIdx];
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: displayName(st), artist: "Part " + part + "/" + st.parts, album: "Radio",
+      artwork: [{ src: iconUrl(st), sizes: "256x256", type: "image/png" }],
+    });
+  } catch (e) {}
+}
+if ("mediaSession" in navigator) {
+  const set = (a, f) => { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} };
+  set("play", () => { if (audio.paused) togglePlay(); });
+  set("pause", () => { if (!audio.paused) togglePlay(); });
+  set("seekbackward", () => skip(-15));
+  set("seekforward", () => skip(15));
+  set("previoustrack", () => go(-1));
+  set("nexttrack", () => go(1));
+}
+
+/* ---------- Carousel ---------- */
+const carousel = $("#carousel");
+const dots = $("#dots");
+const items = STATIONS.map((st, i) => {
+  const el = document.createElement("div");
+  el.className = "st";
+  const img = document.createElement("img");
+  img.alt = displayName(st); img.draggable = false;
+  img.src = ICON_DIR + st.id + ".png";
+  img.onerror = () => { const f = document.createElement("div"); f.className = "fallback"; f.textContent = displayName(st); img.replaceWith(f); };
+  el.appendChild(img);
+  el.addEventListener("click", () => {
+    if (swiped) return;
+    let o = wrap(i - cur); if (o > N / 2) o -= N;
+    if (o === 0) togglePlay(); else go(o);
+  });
+  carousel.appendChild(el);
+  const d = document.createElement("div"); d.className = "dot"; dots.appendChild(d);
+  return el;
+});
+const SLOT_X = [0, 0.88, 1.42, 1.8];          // in icon widths
+const SLOT_SCALE = [1, 0.58, 0.42, 0.34];
+const SLOT_OPACITY = [1, 0.7, 0.35, 0];
+
+let dragX = 0;
+function renderCarousel() {
+  const w = items[0].offsetWidth || 240;
+  items.forEach((el, i) => {
+    let o = wrap(i - cur); if (o > N / 2) o -= N;
+    const a = Math.abs(o), k = Math.min(a, SLOT_X.length - 1);
+    el.style.transform = "translateX(" + (Math.sign(o) * SLOT_X[k] * w + dragX) + "px) scale(" + SLOT_SCALE[k] + ")";
+    el.style.opacity = SLOT_OPACITY[k];
+    el.style.zIndex = 10 - a;
+    el.style.filter = k === 0 ? "none" : "brightness(0.7)";
+    el.style.pointerEvents = a <= 2 ? "auto" : "none";
+    el.classList.toggle("on", o === 0);
+  });
+  [...dots.children].forEach((d, i) => d.classList.toggle("on", i === cur));
+}
+
+let metaTimer = null;
+function renderMeta(animate) {
+  const st = STATIONS[cur];
+  const p = cur === loadedIdx ? part : ((positions[st.id] || {}).part || 1);
+  const apply = () => {
+    $("#name").textContent = displayName(st);
+    $("#part").textContent = "Part " + p + "/" + st.parts;
+    const g = $("#glow");
+    g.style.backgroundImage = "url('" + ICON_DIR + st.id + ".png')";
+  };
+  if (!animate) { apply(); return; }
+  clearTimeout(metaTimer);
+  $("#meta").classList.add("fade"); $("#glow").classList.add("swap");
+  metaTimer = setTimeout(() => { apply(); $("#meta").classList.remove("fade"); $("#glow").classList.remove("swap"); }, 160);
+}
+function go(step) {
+  cur = wrap(cur + step);
+  renderCarousel(); renderMeta(true);
+  store.set("station", cur);
+  clearTimeout(switchTimer);
+  switchTimer = setTimeout(() => loadStation(cur, true), 350);
+}
+$("#prev").addEventListener("click", () => go(-1));
+$("#next").addEventListener("click", () => go(1));
+
+/* Swipe left/right on the icons */
+let sx = 0, sy = 0, swiping = false, swiped = false, lockAxis = null;
+carousel.addEventListener("pointerdown", (e) => { sx = e.clientX; sy = e.clientY; swiping = true; swiped = false; lockAxis = null; });
+carousel.addEventListener("pointermove", (e) => {
+  if (!swiping) return;
+  const dx = e.clientX - sx, dy = e.clientY - sy;
+  if (!lockAxis && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) lockAxis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+  if (lockAxis !== "x") return;
+  swiped = true;
+  carousel.classList.add("no-anim");
+  dragX = dx * 0.6; renderCarousel();
+});
+function endSwipe(e) {
+  if (!swiping) return;
+  swiping = false;
+  carousel.classList.remove("no-anim");
+  const dx = (e && e.clientX !== undefined ? e.clientX : sx) - sx;
+  dragX = 0;
+  if (lockAxis === "x" && Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); else renderCarousel();
+  setTimeout(() => { swiped = false; }, 50);
+}
+carousel.addEventListener("pointerup", endSwipe);
+carousel.addEventListener("pointercancel", endSwipe);
+carousel.addEventListener("pointerleave", endSwipe);
+
+/* ---------- Play / status ---------- */
+function setPlaying(on) {
+  $("#icoPlay").style.display = on ? "none" : "";
+  $("#icoPause").style.display = on ? "" : "none";
+  $("#play").setAttribute("aria-label", on ? "Pause" : "Play");
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = on ? "playing" : "paused";
+}
+function setBuffering(on) { $("#play").classList.toggle("buffering", !!on); }
+function setStatus(t) { $("#status").textContent = t; }
+$("#play").addEventListener("click", togglePlay);
+$("#back15").addEventListener("click", () => skip(-15));
+$("#fwd15").addEventListener("click", () => skip(15));
+
+/* ---------- Seek bar ---------- */
+const track = $("#track");
+let dragging = false, previewFrac = 0;
+const fracOf = (el, e) => { const r = el.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); };
+const seekStation = () => STATIONS[loadedIdx >= 0 ? loadedIdx : cur];
+function drawSeek(f) { $("#seekFill").style.width = f * 100 + "%"; $("#seekThumb").style.left = f * 100 + "%"; }
+function showPreview(f) {
+  previewFrac = f;
+  const b = $("#bubble");
+  b.textContent = fmt(f * totalDur(seekStation()));
+  const half = b.offsetWidth / 2, w = track.offsetWidth;
+  b.style.left = clamp(f * w, half, w - half) + "px";
+}
+track.addEventListener("pointerdown", (e) => {
+  if (loadedIdx < 0) loadStation(cur, false);
+  dragging = true; track.classList.add("drag");
+  try { track.setPointerCapture(e.pointerId); } catch (err) {}
+  const f = fracOf(track, e); showPreview(f); drawSeek(f);
+  e.preventDefault();
+});
+track.addEventListener("pointermove", (e) => { if (!dragging) return; const f = fracOf(track, e); showPreview(f); drawSeek(f); });
+function endDrag(commit) {
+  if (!dragging) return;
+  dragging = false; track.classList.remove("drag");
+  if (commit) seekGlobal(previewFrac * totalDur(seekStation()));
+}
+track.addEventListener("pointerup", () => endDrag(true));
+track.addEventListener("pointercancel", () => endDrag(false));
+
+/* ---------- Volume ---------- */
+const vol = $("#vol");
+let volDrag = false;
+function setVolume(v, save) {
+  v = clamp(v, 0, 1);
+  audio.volume = v;
+  $("#volFill").style.width = v * 100 + "%";
+  $("#volThumb").style.left = v * 100 + "%";
+  if (save) store.set("vol", v);
+}
+if (IS_IOS) $("#volume").classList.add("hidden");
+vol.addEventListener("pointerdown", (e) => { volDrag = true; try { vol.setPointerCapture(e.pointerId); } catch (err) {} setVolume(fracOf(vol, e)); e.preventDefault(); });
+vol.addEventListener("pointermove", (e) => { if (volDrag) setVolume(fracOf(vol, e)); });
+const volEnd = () => { if (!volDrag) return; volDrag = false; store.set("vol", audio.volume); };
+vol.addEventListener("pointerup", volEnd);
+vol.addEventListener("pointercancel", volEnd);
+
+/* ---------- Render loop ---------- */
+let lastSession = 0;
+function tick(ts) {
+  const st = seekStation();
+  const total = totalDur(st);
+  const sp = positions[st.id] || {};
+  const now = loadedIdx === cur ? globalNow() : partStart(st, sp.part || 1) + (sp.time || 0);
+  if (!dragging) drawSeek(total ? clamp(now / total, 0, 1) : 0);
+  $("#tLeft").textContent = fmt(dragging ? previewFrac * total : now);
+  $("#tRight").textContent = "-" + fmt(total - (dragging ? previewFrac * total : now));
+  if (ts - lastSession > 1000 && "mediaSession" in navigator && navigator.mediaSession.setPositionState && loadedIdx >= 0 && audio.readyState >= 1) {
+    lastSession = ts;
+    try { navigator.mediaSession.setPositionState({ duration: total, position: clamp(globalNow(), 0, total), playbackRate: 1 }); } catch (e) {}
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---------- Start ---------- */
+setVolume(audio.volume, false);
+renderCarousel();
+renderMeta(false);
+addEventListener("resize", renderCarousel);
+requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
+loadStation(cur, false);
+requestAnimationFrame(tick);
+setInterval(savePos, 5000);
+addEventListener("pagehide", savePos);
+document.addEventListener("visibilitychange", savePos);
+</script>
+</body>
+</html>
