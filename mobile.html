@@ -194,6 +194,14 @@
     #controls { gap: 26px; margin: 8px 0 4px; }
     #play { width: 64px; height: 64px; }
   }
+  #visits {
+    position: fixed; z-index: 5; pointer-events: none; display: none; align-items: center; gap: 6px;
+    top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 16px);
+    font-size: 15px; font-weight: 600; letter-spacing: 0.03em; color: rgba(255,255,255,0.7);
+    font-variant-numeric: tabular-nums;
+  }
+  #visits.show { display: flex; }
+  #visits svg { width: 18px; height: 18px; }
   #credit {
     position: fixed; z-index: 5; pointer-events: none;
     top: calc(env(safe-area-inset-top) + 10px); left: calc(env(safe-area-inset-left) + 16px);
@@ -205,6 +213,7 @@
 </head>
 <body>
 <div id="glow"></div>
+<div id="visits" aria-label="Total visits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="visitsN"></span></div>
 <div id="credit">Created by : <bdi>شويطين</bdi></div>
 <div id="app">
   <div id="carousel" class="no-anim"></div>
@@ -1069,6 +1078,28 @@ function tick(ts) {
   }
   requestAnimationFrame(tick);
 }
+
+
+/* ---------- Visit counter ----------
+   Set COUNTER_URL to your Cloudflare Worker link (no slash at the end). Empty = hidden. */
+const COUNTER_URL = "https://radio-visits.mofeh511.workers.dev";
+(function visits() {
+  if (!COUNTER_URL) return;
+  let counted = false;
+  try { counted = sessionStorage.getItem("rhud:counted") === "1"; } catch (e) {}
+  const show = (n) => {
+    if (typeof n !== "number") return;
+    $("#visitsN").textContent = n.toLocaleString("en-US");
+    $("#visits").classList.add("show");
+  };
+  fetch(COUNTER_URL + (counted ? "/" : "/hit"), { method: counted ? "GET" : "POST", cache: "no-store" })
+    .then((r) => r.json())
+    .then((d) => {
+      show(d.visits);
+      try { sessionStorage.setItem("rhud:counted", "1"); } catch (e) {}
+    })
+    .catch(() => {});
+})();
 
 /* ---------- Start ---------- */
 setVolume(audio.volume, false);
