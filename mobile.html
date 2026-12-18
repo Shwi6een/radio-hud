@@ -656,8 +656,23 @@ function loadPart(p, t, play) {
 function doPlay() {
   wantPlay = true;
   const r = audio.play();
-  if (r && r.catch) r.catch(() => { wantPlay = false; setBuffering(false); setPlaying(false); setStatus("Tap play to start"); });
+  if (r && r.catch) r.catch((err) => {
+    wantPlay = false; setBuffering(false); setPlaying(false);
+    if (err && err.name === "NotAllowedError") { autoBlocked = true; setStatus("Tap anywhere to start"); }
+    else setStatus("Tap play to start");
+  });
 }
+/* The browser blocks sound until the first touch. Any touch on the page then starts the radio. */
+let autoBlocked = false;
+document.addEventListener("click", (e) => {
+  if (!autoBlocked) return;
+  autoBlocked = false;
+  // Controls do their own thing (play, arrows, icons, seek bar...)
+  if (e.target.closest && e.target.closest("button, .arrow, .st, .dot, .skip, .hl, #track, #vol, #live")) return;
+  if (!audio.paused) return;
+  setStatus("");
+  if (live) syncLive(true); else togglePlay();
+});
 audio.addEventListener("loadedmetadata", () => {
   const st = STATIONS[loadedIdx];
   if (isFinite(audio.duration) && audio.duration > 0) { durs[st.id + "_p" + part] = audio.duration; store.set("durs", durs); }
@@ -1108,7 +1123,7 @@ renderMeta(false);
 addEventListener("resize", renderCarousel);
 requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
 updateLiveUI();
-syncLive(false);
+syncLive(true);   // try to start right away; if the browser blocks it, the first touch starts it
 requestAnimationFrame(tick);
 setInterval(savePos, 5000);
 addEventListener("pagehide", savePos);
