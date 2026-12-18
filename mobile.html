@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Radio</title>
+<title>Shwi6een Radio</title>
+<meta name="apple-mobile-web-app-title" content="Shwi6een Radio">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Lalezar&display=swap" rel="stylesheet">
@@ -727,7 +732,7 @@ function updateSession() {
   const st = STATIONS[loadedIdx];
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: hlShown || displayName(st), artist: hlShown ? displayName(st) : "Radio", album: "Radio",
+      title: hlShown || displayName(st), artist: hlShown ? displayName(st) : "Shwi6een Radio", album: "Shwi6een Radio",
       artwork: [{ src: iconUrl(st), sizes: "256x256", type: "image/png" }],
     });
   } catch (e) {}
