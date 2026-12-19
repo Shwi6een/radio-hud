@@ -320,7 +320,7 @@
 <script>
 /* ================== Settings ================== */
 // Same bucket and same station list as index.html (the in-game HUD).
-const AUDIO_BASE = "https://pub-99387de6a5e24438aea0459654341266.r2.dev";
+const AUDIO_BASE = "https://radio.shwi6een.com";   // Cloudflare custom domain (cached, faster than r2.dev)
 const ICON_DIR = "icons/";
 const HD_DIR = "icons/hd/";   // sharper station pictures for phone screens
 const PART_SECONDS_GUESS = 3000;
@@ -926,7 +926,7 @@ function go(step) {
   renderCarousel(); renderMeta(true);
   store.set("station", cur);
   clearTimeout(switchTimer);
-  switchTimer = setTimeout(() => loadStation(cur, true), 350);
+  switchTimer = setTimeout(() => loadStation(cur, true), 220);
 }
 $("#prev").addEventListener("click", () => go(-1));
 $("#next").addEventListener("click", () => go(1));
@@ -1381,6 +1381,39 @@ async function wPlay(i) {
   if (r.uuid && r.srv) fetch(r.srv + "/json/url/" + r.uuid).catch(() => {});   // counts the listen on Radio Browser
   wSession();
 }
+/* Speed: look up every station's link in the background when World Radio opens, and open
+   a connection to the stations next to you, so picking one starts sooner. */
+let wPrefetched = false;
+async function wPrefetchAll() {
+  if (wPrefetched) return;
+  wPrefetched = true;
+  const order = WORLD.map((_, k) => k).sort((a, b) => Math.abs(a - wcur) - Math.abs(b - wcur));
+  for (const k of order) {
+    try { await wResolve(WORLD[k]); } catch (e) {}
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  wPreconnectNear();
+}
+const preconnected = new Set();
+function preconnect(url) {
+  let o = "";
+  try { o = new URL(url).origin; } catch (e) { return; }
+  if (!o || preconnected.has(o)) return;
+  preconnected.add(o);
+  const l = document.createElement("link");
+  l.rel = "preconnect"; l.href = o; l.crossOrigin = "anonymous";
+  document.head.appendChild(l);
+  const l2 = document.createElement("link");
+  l2.rel = "preconnect"; l2.href = o;
+  document.head.appendChild(l2);
+}
+function wPreconnectNear() {
+  [wcur, (wcur + 1) % W, (wcur - 1 + W) % W].forEach((k) => {
+    const c = store.get("world:" + WORLD[k].name, null);
+    if (c && c.url) preconnect(c.url);
+  });
+}
+
 // Try the station's links one after another until one plays.
 // A link counts as failed on an error, or if it hasn't started after 12 seconds.
 let wTryNext = null, wStallT = 0;
@@ -1430,7 +1463,8 @@ function wgo(step) {
   wRender(); wRenderMeta(true);
   clearTimeout(wTimer);
   setStatus("");
-  if (wActive) { wStop(); wWant = true; wTimer = setTimeout(() => wPlay(wcur), 350); }
+  if (wActive) { wStop(); wWant = true; wTimer = setTimeout(() => wPlay(wcur), 150); }
+  wPreconnectNear();
 }
 wAudio.addEventListener("playing", () => { clearTimeout(wStallT); if (worldMode) { setBuffering(false); setPlaying(true); setStatus(""); } });
 wAudio.addEventListener("waiting", () => { if (worldMode) setBuffering(true); });
@@ -1555,6 +1589,7 @@ function setMode(world, play) {
     wantPlay = false; audio.pause();
     setBuffering(false); setPlaying(false);
     wLoadLogos();
+    wPrefetchAll();
     wRender(); wRenderMeta(false);
     wActive = wasPlaying;
     if (wasPlaying) wPlay(wcur);
@@ -1569,6 +1604,7 @@ function setMode(world, play) {
 $("#modeBtn").addEventListener("click", () => setMode(!worldMode));
 
 /* ---------- Start ---------- */
+preconnect(AUDIO_BASE);   // open the connection to the song files early
 setVolume(audio.volume, false);
 renderCarousel();
 renderMeta(false);

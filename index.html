@@ -307,7 +307,7 @@
 <script>
 /* ================== Settings ================== */
 // Base link of your Cloudflare R2 bucket (no slash at the end).
-const AUDIO_BASE = "https://pub-99387de6a5e24438aea0459654341266.r2.dev";
+const AUDIO_BASE = "https://radio.shwi6een.com";   // Cloudflare custom domain (cached, faster than r2.dev)
 // Folder with the square icons, next to this page.
 const ICON_DIR = "icons/";
 // Length of one part in seconds, used until the real length is known (50 min).
@@ -711,8 +711,17 @@ function partStart(st, p) { let t = 0; for (let i = 1; i < p; i++) t += partDur(
 function totalDur(st) { return partStart(st, st.parts + 1); }
 
 /* ---------- Audio ---------- */
-const audio = new Audio();
+let audio = new Audio();
 audio.preload = "auto";
+
+/* Ready-to-go players: the stations left and right of you, and the next part of the one
+   playing, load quietly in the background so switching to them starts at once. */
+const audioPool = [audio, new Audio(), new Audio(), new Audio()];
+audioPool.forEach((el) => { if (el !== audio) { el.preload = "auto"; el.muted = true; } el._warm = null; });
+// Listen on every player, but only react to the one in use.
+function onAudio(type, fn) {
+  audioPool.forEach((el) => el.addEventListener(type, (e) => { if (e.currentTarget === audio) fn(e); }));
+}
 audio.volume = clamp(START_VOLUME, 0, 1);
 let lastVol = audio.volume || 0.8;
 
@@ -741,11 +750,78 @@ function loadPart(p, t, play) {
   pendingSeek = t > 1 ? t : 0;
   wantPlay = play;
   setStatus("");
+  if (useWarm(loadedIdx, p, t, play)) { audio._nextWarmed = false; return; }          // already loaded in the background
+  audio._idx = loadedIdx; audio._part = p; audio._nextWarmed = false;
   audio.src = partUrl(st, p);
   audio.load();
   setBuffering(play);
   renderMeta();
 }
+
+// Swap in a background player that already sits at this station, part and time.
+function useWarm(idx, p, t, play) {
+  const el = audioPool.find((x) => x !== audio && x._warm && x._warm.ready &&
+    x._warm.idx === idx && x._warm.part === p && Math.abs(x._warm.time - t) < 4);
+  if (!el) return false;
+  const old = audio, oldIdx = old._idx, oldPart = old._part;
+  el._warm = null;
+  el.muted = false; el.volume = old.volume;
+  audio = el; audio._idx = idx; audio._part = p;
+  pendingSeek = 0;
+  // The old player stays ready for the station you just left.
+  old.pause(); old.muted = true;
+  old._warm = oldIdx >= 0 && old.readyState >= 2 ? { idx: oldIdx, part: oldPart, time: old.currentTime, ready: true } : null;
+  if (!old._warm) { old.removeAttribute("src"); try { old.load(); } catch (e) {} }
+  setBuffering(false);
+  if (play) doPlay(); else setPlaying(false);
+  renderMeta();
+  return true;
+}
+function warmLoad(el, idx, p, t) {
+  const st = STATIONS[idx];
+  const w = { idx: idx, part: p, time: t, ready: false };
+  el._warm = w;
+  el.muted = true;
+  el.onloadedmetadata = () => {
+    if (el._warm !== w) return;
+    if (t > 1) el.currentTime = Math.min(t, Math.max(0, el.duration - 1));
+    else w.ready = true;
+  };
+  el.onseeked = () => { if (el._warm === w) w.ready = true; };
+  el.src = partUrl(st, p);
+  el.load();
+}
+// Keep the neighbours (and, near the end of a part, the next part) ready.
+let warmTimer = 0;
+function warmSoon() { clearTimeout(warmTimer); warmTimer = setTimeout(warmNow, 2500); }
+function warmNow() {
+  if (worldMode || loadedIdx < 0) return;
+  const want = [];
+  const st = STATIONS[loadedIdx];
+  if (isFinite(audio.duration) && audio.duration - audio.currentTime < 90) {
+    want.push({ idx: loadedIdx, part: part < st.parts ? part + 1 : 1, time: 0 });
+  }
+  [wrap(loadedIdx + 1), wrap(loadedIdx - 1)].forEach((i) => {
+    if (i === loadedIdx) return;
+    const s2 = STATIONS[i], sv = positions[s2.id] || { part: 1, time: 0 };
+    want.push({ idx: i, part: clamp(sv.part | 0 || 1, 1, s2.parts), time: sv.time || 0 });
+  });
+  const free = audioPool.filter((x) => x !== audio);
+  const matches = (x, w) => x._warm && x._warm.idx === w.idx && x._warm.part === w.part && Math.abs(x._warm.time - w.time) < 4;
+  const keep = new Set();
+  want.forEach((w) => { const x = free.find((x) => !keep.has(x) && matches(x, w)); if (x) { keep.add(x); w.done = true; } });
+  want.filter((w) => !w.done).forEach((w) => {
+    const x = free.find((x) => !keep.has(x));
+    if (!x) return;
+    keep.add(x);
+    warmLoad(x, w.idx, w.part, w.time);
+  });
+}
+onAudio("playing", warmSoon);
+onAudio("timeupdate", () => {
+  // Coming up to the end of this part: get the next part ready once.
+  if (isFinite(audio.duration) && audio.duration - audio.currentTime < 90 && !audio._nextWarmed) { audio._nextWarmed = true; warmNow(); }
+});
 
 function doPlay() {
   wantPlay = true;
@@ -753,7 +829,7 @@ function doPlay() {
   if (r && r.catch) r.catch(() => { wantPlay = false; setBuffering(false); setPlaying(false); setStatus("Press play to start"); });
 }
 
-audio.addEventListener("loadedmetadata", () => {
+onAudio("loadedmetadata", () => {
   const st = STATIONS[loadedIdx];
   if (isFinite(audio.duration) && audio.duration > 0) {
     durs[st.id + "_p" + part] = audio.duration;
@@ -765,19 +841,19 @@ audio.addEventListener("loadedmetadata", () => {
   }
   if (wantPlay) doPlay();
 });
-audio.addEventListener("play", () => setPlaying(true));
-audio.addEventListener("pause", () => setPlaying(false));
-audio.addEventListener("waiting", () => setBuffering(true));
-audio.addEventListener("playing", () => { setBuffering(false); setStatus(""); });
-audio.addEventListener("canplay", () => { if (audio.paused && !wantPlay) setBuffering(false); });
-audio.addEventListener("ended", () => {
+onAudio("play", () => setPlaying(true));
+onAudio("pause", () => setPlaying(false));
+onAudio("waiting", () => setBuffering(true));
+onAudio("playing", () => { setBuffering(false); setStatus(""); });
+onAudio("canplay", () => { if (audio.paused && !wantPlay) setBuffering(false); });
+onAudio("ended", () => {
   if (live) { syncLive(true); return; }
   const st = STATIONS[loadedIdx];
   const np = part < st.parts ? part + 1 : 1;
   positions[st.id] = { part: np, time: 0 };
   loadPart(np, 0, true);
 });
-audio.addEventListener("error", () => {
+onAudio("error", () => {
   if (!audio.getAttribute("src")) return;
   wantPlay = false;
   setBuffering(false);
@@ -946,7 +1022,7 @@ function go(step) {
   renderMeta(true);
   store.set("station", cur);
   clearTimeout(switchTimer);
-  switchTimer = setTimeout(() => loadStation(cur, true), 350);
+  switchTimer = setTimeout(() => loadStation(cur, true), 220);
 }
 $("#prev").addEventListener("click", () => go(-1));
 $("#next").addEventListener("click", () => go(1));
@@ -1411,6 +1487,39 @@ async function wPlay(i) {
   if (r.uuid && r.srv) fetch(r.srv + "/json/url/" + r.uuid).catch(() => {});   // counts the listen on Radio Browser
   wSession();
 }
+/* Speed: look up every station's link in the background when World Radio opens, and open
+   a connection to the stations next to you, so picking one starts sooner. */
+let wPrefetched = false;
+async function wPrefetchAll() {
+  if (wPrefetched) return;
+  wPrefetched = true;
+  const order = WORLD.map((_, k) => k).sort((a, b) => Math.abs(a - wcur) - Math.abs(b - wcur));
+  for (const k of order) {
+    try { await wResolve(WORLD[k]); } catch (e) {}
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  wPreconnectNear();
+}
+const preconnected = new Set();
+function preconnect(url) {
+  let o = "";
+  try { o = new URL(url).origin; } catch (e) { return; }
+  if (!o || preconnected.has(o)) return;
+  preconnected.add(o);
+  const l = document.createElement("link");
+  l.rel = "preconnect"; l.href = o; l.crossOrigin = "anonymous";
+  document.head.appendChild(l);
+  const l2 = document.createElement("link");
+  l2.rel = "preconnect"; l2.href = o;
+  document.head.appendChild(l2);
+}
+function wPreconnectNear() {
+  [wcur, (wcur + 1) % W, (wcur - 1 + W) % W].forEach((k) => {
+    const c = store.get("world:" + WORLD[k].name, null);
+    if (c && c.url) preconnect(c.url);
+  });
+}
+
 // Try the station's links one after another until one plays.
 // A link counts as failed on an error, or if it hasn't started after 12 seconds.
 let wTryNext = null, wStallT = 0;
@@ -1460,7 +1569,8 @@ function wgo(step) {
   wRender(); wRenderMeta(true);
   clearTimeout(wTimer);
   setStatus("");
-  if (wActive) { wStop(); wWant = true; wTimer = setTimeout(() => wPlay(wcur), 350); }
+  if (wActive) { wStop(); wWant = true; wTimer = setTimeout(() => wPlay(wcur), 150); }
+  wPreconnectNear();
 }
 wAudio.addEventListener("playing", () => { clearTimeout(wStallT); if (worldMode) { setBuffering(false); setPlaying(true); setStatus(""); } });
 wAudio.addEventListener("waiting", () => { if (worldMode) setBuffering(true); });
@@ -1585,6 +1695,7 @@ function setMode(world, play) {
     wantPlay = false; audio.pause();
     setBuffering(false); setPlaying(false);
     wLoadLogos();
+    wPrefetchAll();
     wRender(); wRenderMeta(false);
     wActive = wasPlaying;
     if (wasPlaying) wPlay(wcur);
@@ -1706,6 +1817,7 @@ if (DESK) {
 }
 
 /* ---------- Start ---------- */
+preconnect(AUDIO_BASE);   // open the connection to the song files early
 fit();
 setVolume(audio.volume, false);
 renderCarousel();
