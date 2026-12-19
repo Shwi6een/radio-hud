@@ -624,10 +624,38 @@ const SLOT_SCALE   = [1, 0.78, 0.62, 0.5];
 const SLOT_OPACITY = [1, 0.8, 0.6, 0];
 const $ = (s) => document.querySelector(s);
 
+// Values live in memory, and in the browser's storage when it allows it.
+const memStore = {};
 const store = {
-  get(k, d) { try { const v = localStorage.getItem("rhud:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem("rhud:" + k, JSON.stringify(v)); } catch (e) {} },
+  get(k, d) {
+    if (k in memStore) return memStore[k];
+    try { const v = localStorage.getItem("rhud:" + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; }
+  },
+  set(k, v) { memStore[k] = v; try { localStorage.setItem("rhud:" + k, JSON.stringify(v)); } catch (e) {} },
 };
+
+/* ---------- Saved spot from the HUD script ----------
+   Second Life's browser can forget its storage when the HUD is taken off, so the HUD
+   script keeps the last spot and passes it back in the address:
+   #s=1|mode|station|part|seconds|worldStation   (mode: g = GTA Radio, w = World Radio) */
+(function () {
+  let s = "";
+  try {
+    const h = /[#&]s=([^&]*)/.exec(location.hash || "");
+    s = h ? decodeURIComponent(h[1]) : (new URLSearchParams(location.search).get("s") || "");
+  } catch (e) {}
+  const p = s.split("|");
+  if (p[0] !== "1" || p.length < 6) return;
+  const gi = parseInt(p[2], 10), part = parseInt(p[3], 10), t = parseFloat(p[4]), wi = parseInt(p[5], 10);
+  if (p[1] === "g" || p[1] === "w") store.set("mode", p[1] === "w" ? "world" : "gta");
+  if (gi >= 0 && gi < STATIONS.length) {
+    store.set("station", gi);
+    const pos = store.get("pos", {});
+    if (part >= 1 && part <= STATIONS[gi].parts && t >= 0) pos[STATIONS[gi].id] = { part: part, time: t };
+    store.set("pos", pos);
+  }
+  if (wi >= 0) store.set("wstation", wi);
+})();
 
 const wrap = (i) => ((i % N) + N) % N;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1476,6 +1504,30 @@ function setMode(world, play) {
   }
 }
 $("#modeBtn").addEventListener("click", () => setMode(!worldMode));
+
+/* Send the current spot to the HUD script, which keeps it for the next time the HUD is worn.
+   The script's address arrives after # in the page address (#cb=...). */
+function hudCb() {
+  const m = /[#&]cb=([^&]+)/.exec(location.hash || "");
+  try { return m ? decodeURIComponent(m[1]) : ""; } catch (e) { return ""; }
+}
+let hudLast = "", hudLastAt = 0;
+function hudSave() {
+  const cb = hudCb();
+  if (!cb || !/^https:/.test(cb)) return;
+  if (!worldMode) savePos();
+  const st = STATIONS[cur], pos = positions[st.id] || { part: 1, time: 0 };
+  const s = ["1", worldMode ? "w" : "g", cur, pos.part | 0 || 1, Math.floor(pos.time || 0), wcur].join("|");
+  if (s === hudLast) return;
+  const sameExceptTime = hudLast.split("|").filter((x, i) => i !== 4).join("|") === s.split("|").filter((x, i) => i !== 4).join("|");
+  // Time moves on its own, so it is sent every 15 s at most; a jump (seek, skip) is sent right away.
+  const jumped = Math.abs((+s.split("|")[4] - +(hudLast.split("|")[4] || 0)) - (Date.now() - hudLastAt) / 1000) > 10;
+  if (sameExceptTime && !jumped && Date.now() - hudLastAt < 15000) return;
+  hudLast = s; hudLastAt = Date.now();
+  try { fetch(cb, { method: "POST", mode: "no-cors", body: s, keepalive: true }).catch(() => {}); } catch (e) {}
+}
+setInterval(hudSave, 3000);
+addEventListener("pagehide", hudSave);
 
 /* ---------- Start ---------- */
 fit();
