@@ -1152,20 +1152,18 @@ addEventListener("resize", fit);
    Real radio stations from around the world. Stream links come live from the
    free Radio Browser directory (radio-browser.info), so they stay up to date. */
 const WORLD = [
-  { name: "Power 106",     q: ["Power 106"],            cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    genre: "Hip hop" },
-  { name: "Capital FM",    q: ["Capital"],              cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "London",         genre: "Hits" },
-  { name: "KISS",          q: ["Kiss"],                 cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", genre: "Dance and hip hop" },
-  { name: "NRJ",           q: ["NRJ"],                  cc: "FR", flag: "\u{1F1EB}\u{1F1F7}", place: "France",         genre: "Hits" },
-  { name: "La Mega",       q: ["La Mega"],              cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Reggaeton" },
-  { name: "Tropicana",     q: ["Tropicana"],            cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Salsa and reggaeton" },
-  { name: "Radio Carolina",q: ["Carolina"],             cc: "CL", flag: "\u{1F1E8}\u{1F1F1}", place: "Chile",          genre: "Reggaeton and urban" },
-  { name: "Corazón FM",    q: ["Corazon", "Corazón"],   cc: "CL", flag: "\u{1F1E8}\u{1F1F1}", place: "Chile",          genre: "Tropical and cumbia" },
-  { name: "La Zona",       q: ["La Zona"],              cc: "PE", flag: "\u{1F1F5}\u{1F1EA}", place: "Peru",           genre: "Reggaeton" },
-  { name: "Radio Moda",    q: ["Moda"],                 cc: "PE", flag: "\u{1F1F5}\u{1F1EA}", place: "Peru",           genre: "Urban and cumbia" },
-  { name: "La 100",        q: ["La 100", "FM 100"],     cc: "AR", flag: "\u{1F1E6}\u{1F1F7}", place: "Buenos Aires",   genre: "Latin pop hits" },
-  { name: "La Otra FM",    q: ["La Otra"],              cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        genre: "Salsa and tropical" },
-  { name: "Radio Canela",  q: ["Canela"],               cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        genre: "Tropical and reggaeton" },
-  { name: "Jovem Pan",     q: ["Jovem Pan"],            cc: "BR", flag: "\u{1F1E7}\u{1F1F7}", place: "Brazil",         genre: "Pop hits" },
+  { name: "Power 106",     q: ["Power 106"],            cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    tunein: "34767", genre: "Hip hop" },
+  { name: "Capital FM",    q: ["Capital"],              cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "London",         tunein: "16534", genre: "Hits" },
+  { name: "KISS",          q: ["Kiss"],                 cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", tunein: "6004", genre: "Dance and hip hop" },
+  { name: "NRJ",           q: ["NRJ"],                  cc: "FR", flag: "\u{1F1EB}\u{1F1F7}", place: "France",         tunein: "36505", genre: "Hits" },
+  { name: "La Mega",       q: ["La Mega"],              cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       tunein: "86588", genre: "Reggaeton" },
+  { name: "Tropicana",     q: ["Tropicana"],            cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       tunein: "16487", genre: "Salsa and reggaeton" },
+  { name: "Corazón FM",    q: ["Corazon", "Corazón"],   cc: "CL", flag: "\u{1F1E8}\u{1F1F1}", place: "Chile",          tunein: "7102", genre: "Tropical and cumbia" },
+  { name: "Radio Moda",    q: ["Moda"],                 cc: "PE", flag: "\u{1F1F5}\u{1F1EA}", place: "Peru",           tunein: "97140", genre: "Urban and cumbia" },
+  { name: "La 100",        q: ["La 100", "FM 100"],     cc: "AR", flag: "\u{1F1E6}\u{1F1F7}", place: "Buenos Aires",   tunein: "24955", genre: "Latin pop hits" },
+  { name: "La Otra FM",    q: ["La Otra"],              cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        tunein: "176569", genre: "Salsa and tropical" },
+  { name: "Radio Canela",  q: ["Canela"],               cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        tunein: "140639", genre: "Tropical and reggaeton" },
+  { name: "Jovem Pan",     q: ["Jovem Pan"],            cc: "BR", flag: "\u{1F1E7}\u{1F1F7}", place: "Brazil",         tunein: "122944", genre: "Pop hits" },
 ];
 const RB_SERVERS = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info",
                     "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info",
@@ -1232,22 +1230,38 @@ const wItems = WORLD.map((ws, i) => {
   carousel.appendChild(el);
   return el;
 });
-function wLogo(i, url) {
-  if (!url) return;
+// Official logos from the stations' TuneIn profiles; each address is tried in turn.
+function wOfficial(ws) {
+  if (!ws.tunein) return [];
+  const id = ws.tunein;
+  return ["https://cdn-profiles.tunein.com/s" + id + "/images/logod.jpg",
+          "https://cdn-radiotime-logos.tunein.com/s" + id + "d.png",
+          "https://cdn-profiles.tunein.com/s" + id + "/images/logoq.jpg",
+          "https://cdn-radiotime-logos.tunein.com/s" + id + "q.png"];
+}
+const wLogoDone = [];
+function wLogo(i, urls, done) {
+  urls = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
+  if (wLogoDone[i] || !urls.length) { if (!wLogoDone[i] && done) done(); return; }
   const img = new Image();
+  const next = () => wLogo(i, urls.slice(1), done);
+  img.onerror = next;
   img.onload = () => {
-    if (img.naturalWidth < 96) return;           // too small to look good, keep the tile
+    if (wLogoDone[i]) return;
+    if (img.naturalWidth < 96) return next();     // too small to look good
+    wLogoDone[i] = img.src;
     img.draggable = false; img.alt = WORLD[i].name;
     const tile = wItems[i].querySelector(".wtile");
     if (tile) tile.replaceWith(img);
   };
-  img.src = url;
+  img.src = urls[0];
 }
 let wLogosAsked = false;
 function wLoadLogos() {
   if (wLogosAsked) return;
   wLogosAsked = true;
-  WORLD.forEach((ws, i) => wResolve(ws).then((r) => wLogo(i, r.logo)));
+  // Official logo first; only if none loads, fall back to the station's own icon.
+  WORLD.forEach((ws, i) => wLogo(i, wOfficial(ws), () => wResolve(ws).then((r) => wLogo(i, r.logo))));
 }
 
 function wRender() {
@@ -1287,7 +1301,7 @@ async function wPlay(i) {
   const r = await wResolve(ws);
   if (token !== wToken || !worldMode) return;
   if (!r.url) { wWant = false; setBuffering(false); setPlaying(false); setStatus(ws.name + " isn't available right now. Try another station."); return; }
-  wLogo(i, r.logo);
+  // logos are handled by wLoadLogos
   wAudio.src = r.url;
   const p = wAudio.play();
   if (p && p.catch) p.catch((err) => {
@@ -1332,7 +1346,7 @@ function wSession() {
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: ws.name, artist: ws.place + " \u00B7 On air", album: "World Radio",
-      artwork: [{ src: (c && c.logo) || new URL(ICON_DIR + "icon-192.png", location.href).href, sizes: "192x192" }],
+      artwork: [{ src: wLogoDone[wcur] || (c && c.logo) || new URL(ICON_DIR + "icon-192.png", location.href).href, sizes: "192x192" }],
     });
   } catch (e) {}
 }
