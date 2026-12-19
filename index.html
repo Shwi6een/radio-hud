@@ -1328,9 +1328,10 @@ addEventListener("resize", fit);
    Real radio stations from around the world. Stream links come live from the
    free Radio Browser directory (radio-browser.info), so they stay up to date. */
 const WORLD = [
-  { name: "Dance Wave!",   q: ["Dance Wave!", "Dance Wave"], cc: "", codec: "MP3", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "Dance" },
-  { name: "Dance Wave! 2", q: ["Dance Wave!", "Dance Wave"], cc: "", codec: "OGG", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "Dance \u00B7 2nd channel" },
-  { name: "Anon.fm",       q: ["Anon.fm", "Anon FM", "anon.fm"], cc: "", flag: "\u{1F1F7}\u{1F1FA}", place: "Russia",   genre: "Listener DJs" },
+  { name: "Dance Wave!",   stream: "https://dancewave.online/dance.mp3", logo: "https://dancewave.online/dw_logo.png",
+    q: ["Dance Wave!"], cc: "", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "Dance \u00B7 2000s to today" },
+  { name: "Dance Wave Retro!", q: ["Dance Wave Retro", "Dance Wave! Retro"], cc: "", logo: "https://dancewave.online/dw_logo.png",
+    flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "90s dance" },
   { name: "Power 106",     q: ["Power 106"],            cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    tunein: "34767", genre: "Hip hop" },
   { name: "Z100", q: ["Z100"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York", tunein: "29453", genre: "Pop hits" },
   { name: "KIIS FM", q: ["KIIS"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles", tunein: "33122", genre: "Pop hits" },
@@ -1368,6 +1369,8 @@ async function wResolve(ws) {
   // A working link is kept 2 days; a failed lookup is retried after 10 minutes.
   if (c && c.url && Date.now() - c.at < 2 * 86400000) return c;
   if (c && !c.url && Date.now() - c.at < 10 * 60000) return c;
+  // A station with its own stream address (from its website) needs no lookup.
+  if (ws.stream) return { url: ws.stream, alts: [], logo: ws.logo || "", at: Date.now() };
   // A station can name its exact Radio Browser entry (uuid); otherwise it is searched by name.
   const names = (ws.uuid ? ["#uuid"] : []).concat(Array.isArray(ws.q) ? ws.q : [ws.q]);
   for (const name of names) {
@@ -1425,6 +1428,7 @@ const wItems = WORLD.map((ws, i) => {
 });
 // Official logos from the stations' TuneIn profiles; each address is tried in turn.
 function wOfficial(ws) {
+  if (ws.logo) return [ws.logo];
   if (!ws.tunein) return [];
   const id = ws.tunein;
   return ["https://cdn-profiles.tunein.com/s" + id + "/images/logog.jpg",
