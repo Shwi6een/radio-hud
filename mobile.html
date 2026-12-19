@@ -321,6 +321,7 @@
 // Same bucket and same station list as index.html (the in-game HUD).
 const AUDIO_BASE = "https://pub-99387de6a5e24438aea0459654341266.r2.dev";
 const ICON_DIR = "icons/";
+const HD_DIR = "icons/hd/";   // sharper station pictures for phone screens
 const PART_SECONDS_GUESS = 3000;
 const STATIONS = [
   // lengths: the exact length of each part in seconds (from durations.html). The live broadcast depends on them.
@@ -650,7 +651,7 @@ const wrap = (i) => ((i % N) + N) % N;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const displayName = (st) => st.name || st.id.replace(/_/g, " ");
 const partUrl = (st, p) => AUDIO_BASE + "/" + st.id + "_p" + p + ".mp3";
-const iconUrl = (st) => new URL(ICON_DIR + st.id + ".png", location.href).href;
+const iconUrl = (st) => new URL(HD_DIR + st.id + ".png", location.href).href;
 const pad = (n) => (n < 10 ? "0" : "") + n;
 function fmt(sec) {
   sec = Math.max(0, Math.floor(sec || 0));
@@ -832,8 +833,10 @@ const items = STATIONS.map((st, i) => {
   el.className = "st";
   const img = document.createElement("img");
   img.alt = displayName(st); img.draggable = false;
-  img.src = ICON_DIR + st.id + ".png";
-  img.onerror = () => { const f = document.createElement("div"); f.className = "fallback"; f.textContent = displayName(st); img.replaceWith(f); };
+  img.src = HD_DIR + st.id + ".png";
+  img.onerror = () => {
+    if (img.src.indexOf("/hd/") > -1) { img.src = ICON_DIR + st.id + ".png"; return; }   // HD copy missing: use the normal one
+    const f = document.createElement("div"); f.className = "fallback"; f.textContent = displayName(st); img.replaceWith(f); };
   el.appendChild(img);
   el.addEventListener("click", () => {
     if (swiped) return;
@@ -874,7 +877,7 @@ function renderMeta(animate) {
     $("#name").textContent = displayName(st);
     $("#part").textContent = "Part " + p + "/" + st.parts;
     const g = $("#glow");
-    g.style.backgroundImage = "url('" + ICON_DIR + st.id + ".png')";
+    g.style.backgroundImage = "url('" + HD_DIR + st.id + ".png')";
   };
   if (!animate) { apply(); return; }
   clearTimeout(metaTimer);
@@ -1266,7 +1269,9 @@ const wItems = WORLD.map((ws, i) => {
 function wOfficial(ws) {
   if (!ws.tunein) return [];
   const id = ws.tunein;
-  return ["https://cdn-profiles.tunein.com/s" + id + "/images/logod.jpg",
+  return ["https://cdn-profiles.tunein.com/s" + id + "/images/logog.jpg",
+          "https://cdn-radiotime-logos.tunein.com/s" + id + "g.png",
+          "https://cdn-profiles.tunein.com/s" + id + "/images/logod.jpg",
           "https://cdn-radiotime-logos.tunein.com/s" + id + "d.png",
           "https://cdn-profiles.tunein.com/s" + id + "/images/logoq.jpg",
           "https://cdn-radiotime-logos.tunein.com/s" + id + "q.png"];

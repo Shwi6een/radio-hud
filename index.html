@@ -1239,7 +1239,9 @@ const wItems = WORLD.map((ws, i) => {
 function wOfficial(ws) {
   if (!ws.tunein) return [];
   const id = ws.tunein;
-  return ["https://cdn-profiles.tunein.com/s" + id + "/images/logod.jpg",
+  return ["https://cdn-profiles.tunein.com/s" + id + "/images/logog.jpg",
+          "https://cdn-radiotime-logos.tunein.com/s" + id + "g.png",
+          "https://cdn-profiles.tunein.com/s" + id + "/images/logod.jpg",
           "https://cdn-radiotime-logos.tunein.com/s" + id + "d.png",
           "https://cdn-profiles.tunein.com/s" + id + "/images/logoq.jpg",
           "https://cdn-radiotime-logos.tunein.com/s" + id + "q.png"];
