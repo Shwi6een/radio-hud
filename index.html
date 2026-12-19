@@ -1391,7 +1391,7 @@ renderCarousel();
 renderMeta(false);
 requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
 updateLiveUI();
-setMode(true, AUTOPLAY);   // opens on World Radio
+loadStation(cur, AUTOPLAY);   // opens on GTA Radio, where you left off
 requestAnimationFrame(tick);
 setInterval(savePos, 5000);
 addEventListener("pagehide", savePos);

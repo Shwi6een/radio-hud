@@ -1424,7 +1424,7 @@ renderMeta(false);
 addEventListener("resize", renderCarousel);
 requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
 updateLiveUI();
-setMode(true, true);   // opens on World Radio; if the browser blocks sound, the first touch starts it
+loadStation(cur, true);   // opens on GTA Radio; if the browser blocks sound, the first touch starts it
 requestAnimationFrame(tick);
 setInterval(savePos, 5000);
 addEventListener("pagehide", savePos);
