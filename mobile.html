@@ -205,6 +205,43 @@
   }
   /* Buttons keep their round shape and never get squeezed */
   #play, .skip, .hl, .arrow, #live { flex: none; }
+
+  #modeBtn {
+    position: fixed; z-index: 6; left: 50%; transform: translateX(-50%);
+    top: calc(env(safe-area-inset-top) + 46px); height: 34px; padding: 0 16px; border-radius: 17px;
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    border: 1.5px solid rgba(255,255,255,0.5); background: rgba(255,255,255,0.08); color: #fff;
+    font-family: inherit; font-weight: 700; font-size: 15px; letter-spacing: 0.1em; white-space: nowrap;
+    -webkit-appearance: none; appearance: none; transition: background 0.2s, color 0.2s, border-color 0.2s;
+  }
+  #modeBtn svg { width: 18px; height: 18px; }
+  #modeBtn:active { background: rgba(255,255,255,0.2); }
+  body.world #modeBtn { background: #ffb020; border-color: #ffb020; color: #111; }
+  @media (orientation: portrait) {
+    #app { padding-top: calc(env(safe-area-inset-top) + 88px); }
+  }
+  @media (orientation: portrait) and (max-height: 700px) {
+    :root { --icon: min(48vw, 25vh, 240px); }
+    #app { padding-top: calc(env(safe-area-inset-top) + 80px); }
+    #name { font-size: 26px; }
+  }
+  @media (orientation: portrait) and (max-height: 600px) {
+    html, body { overflow-y: auto; }
+    #app { height: auto; min-height: 100%; }
+  }
+  @media (orientation: landscape) and (max-height: 520px) { #modeBtn { top: calc(env(safe-area-inset-top) + 8px); } }
+  body.world .st:not(.w), body:not(.world) .st.w { display: none; }
+  .st .wtile { flex-direction: column; gap: 8px; background: #26262b; }
+  .wtile .wflag { font-size: 64px; line-height: 1; }
+  .wtile .wname { font-size: 28px; line-height: 1.05; }
+  .st.w img { object-fit: contain; background: #fff; }
+  #onair { position: absolute; left: 0; right: 0; top: 2px; line-height: 36px; text-align: center; visibility: hidden;
+           color: #ff5a4f; font-weight: 700; font-size: 18px; letter-spacing: 0.16em; }
+  #onair .ldot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; margin-right: 8px; vertical-align: 2px; animation: livepulse 1.6s ease-in-out infinite; }
+  body.world #track { visibility: hidden; pointer-events: none; }
+  body.world #onair { visibility: visible; }
+  body.world #hlName::before { content: none; }
+  body.world #times, body.world .skip, body.world .hl, body.world #dots { visibility: hidden; }
   #visits {
     position: fixed; z-index: 5; pointer-events: none; display: none; align-items: center; gap: 6px;
     top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 16px);
@@ -225,6 +262,7 @@
 <body>
 <div id="glow"></div>
 <div id="visits" aria-label="Total visits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="visitsN"></span></div>
+<button id="modeBtn" aria-label="Open World Radio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg><span class="mtext">WORLD RADIO</span></button>
 <div id="credit">Created by : <bdi>شويطين</bdi></div>
 <div id="app">
   <div id="carousel" class="no-anim"></div>
@@ -243,6 +281,7 @@
     </div>
 
     <div id="track">
+      <div id="onair"><span class="ldot"></span>ON AIR</div>
       <div class="rail"></div>
       <div class="fill" id="seekFill"></div>
       <div id="marks"></div>
@@ -682,7 +721,7 @@ document.addEventListener("click", (e) => {
   if (e.target.closest && e.target.closest("button, .arrow, .st, .dot, .skip, .hl, #track, #vol, #live")) return;
   if (!audio.paused) return;
   setStatus("");
-  if (live) syncLive(true); else togglePlay();
+  if (worldMode) wToggle(); else if (live) syncLive(true); else togglePlay();
 });
 audio.addEventListener("loadedmetadata", () => {
   const st = STATIONS[loadedIdx];
@@ -749,6 +788,7 @@ function globalNow() {
   return partStart(st, part) + (t || 0);
 }
 function togglePlay() {
+  if (worldMode) { wToggle(); return; }
   if (live && (audio.paused || audio.error)) { syncLive(true); return; }
   if (!audio.paused) leaveLive();
   if (loadedIdx !== cur) { loadStation(cur, true); return; }
@@ -763,6 +803,7 @@ function skip(sec) {
 
 /* ---------- Lock screen / Control Center ---------- */
 function updateSession() {
+  if (worldMode) { wSession(); return; }
   if (!("mediaSession" in navigator) || loadedIdx < 0) return;
   const st = STATIONS[loadedIdx];
   try {
@@ -808,6 +849,7 @@ const SLOT_OPACITY = [1, 0.7, 0.35, 0];
 
 let dragX = 0;
 function renderCarousel() {
+  if (worldMode) { wRender(); return; }
   const w = items[0].offsetWidth || 240;
   items.forEach((el, i) => {
     let o = wrap(i - cur); if (o > N / 2) o -= N;
@@ -824,6 +866,7 @@ function renderCarousel() {
 
 let metaTimer = null;
 function renderMeta(animate) {
+  if (worldMode) { wRenderMeta(animate); return; }
   const st = STATIONS[cur];
   const p = cur === loadedIdx ? part : ((positions[st.id] || {}).part || 1);
   const apply = () => {
@@ -838,6 +881,7 @@ function renderMeta(animate) {
   metaTimer = setTimeout(() => { apply(); $("#meta").classList.remove("fade"); $("#glow").classList.remove("swap"); }, 160);
 }
 function go(step) {
+  if (worldMode) { wgo(step); return; }
   leaveLive();
   cur = wrap(cur + step);
   renderCarousel(); renderMeta(true);
@@ -1015,6 +1059,7 @@ function leaveLive() {
   updateLiveUI();
 }
 function liveCheck() {
+  if (worldMode) return;
   if (!live || loadedIdx < 0) return;
   const L = livePoint();
   const playing = !audio.paused || wantPlay;
@@ -1059,6 +1104,7 @@ let volDrag = false;
 function setVolume(v, save) {
   v = clamp(v, 0, 1);
   audio.volume = v;
+  if (typeof wAudio !== "undefined" && wAudio) wAudio.volume = v;
   $("#volFill").style.width = v * 100 + "%";
   $("#volThumb").style.left = v * 100 + "%";
   if (save) store.set("vol", v);
@@ -1077,7 +1123,7 @@ let lastTouchEnd = 0;
 document.addEventListener("touchend", (e) => {
   const t = Date.now();
   if (t - lastTouchEnd < 400) {
-    const el = e.target.closest && e.target.closest(".skip, .hl, #play, .arrow, .st, .dot, #live");
+    const el = e.target.closest && e.target.closest(".skip, .hl, #play, .arrow, .st, .dot, #live, #modeBtn");
     e.preventDefault();
     if (el) el.click();
   }
@@ -1089,6 +1135,7 @@ document.addEventListener("gesturestart", (e) => e.preventDefault(), { passive: 
 /* ---------- Render loop ---------- */
 let lastSession = 0;
 function tick(ts) {
+  if (worldMode) { requestAnimationFrame(tick); return; }
   const st = seekStation();
   const total = totalDur(st);
   const sp = positions[st.id] || {};
@@ -1126,6 +1173,217 @@ const COUNTER_URL = "https://radio-visits.mofeh511.workers.dev";
     })
     .catch(() => {});
 })();
+
+
+/* ================== World Radio ==================
+   Real radio stations from around the world. Stream links come live from the
+   free Radio Browser directory (radio-browser.info), so they stay up to date. */
+const WORLD = [
+  { name: "MBC FM",      q: "MBC FM",      cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Khaleeji hits" },
+  { name: "Rotana FM",   q: "Rotana",      cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Arabic hits" },
+  { name: "Mix FM",      q: "Mix FM",      cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Hits" },
+  { name: "Panorama FM", q: "Panorama",    cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Arabic hits" },
+  { name: "Hot 97",      q: "Hot 97",      cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York",       genre: "Hip hop" },
+  { name: "Power 106",   q: "Power 106",   cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    genre: "Hip hop" },
+  { name: "BBC Radio 1", q: "BBC Radio 1", cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", genre: "Pop" },
+  { name: "Capital FM",  q: "Capital",     cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "London",         genre: "Hits" },
+  { name: "KISS",        q: "Kiss",        cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", genre: "Dance and hip hop" },
+  { name: "NRJ",         q: "NRJ",         cc: "FR", flag: "\u{1F1EB}\u{1F1F7}", place: "France",         genre: "Hits" },
+  { name: "La Mega",     q: "La Mega",     cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Reggaeton" },
+  { name: "Tropicana",   q: "Tropicana",   cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Salsa and reggaeton" },
+];
+const RB_SERVERS = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info",
+                    "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info",
+                    "https://all.api.radio-browser.info"];
+const W = WORLD.length;
+let worldMode = false;
+let wcur = Number(store.get("wstation", 0)) || 0; if (wcur < 0 || wcur >= W) wcur = 0;
+let wWant = false, wTimer = null, wToken = 0, wNowIdx = -1, wActive = false;
+var wAudio = new Audio();
+wAudio.preload = "none";
+wAudio.setAttribute("playsinline", "");
+wAudio.volume = audio.volume;
+
+/* Find the best working stream for a station (cached for 2 days). */
+async function wResolve(ws) {
+  const key = "world:" + ws.name;
+  const c = store.get(key, null);
+  if (c && c.url && Date.now() - c.at < 2 * 86400000) return c;
+  for (const srv of RB_SERVERS) {
+    try {
+      const u = srv + "/json/stations/search?name=" + encodeURIComponent(ws.q) + "&countrycode=" + ws.cc +
+        "&hidebroken=true&order=votes&reverse=true&limit=20";
+      const r = await fetch(u, { cache: "no-store" });
+      if (!r.ok) continue;
+      const list = await r.json();
+      const ok = list.filter((s) => /^https:/i.test(s.url_resolved || "") && s.lastcheckok !== 0);
+      ok.sort((a, b) => ((a.hls ? 1 : 0) - (b.hls ? 1 : 0)) || (b.votes - a.votes));
+      const best = ok[0];
+      const res = best ? { url: best.url_resolved, uuid: best.stationuuid, logo: /^https:/i.test(best.favicon || "") ? best.favicon : "", srv: srv, at: Date.now() }
+                       : { url: "", at: Date.now() };
+      store.set(key, res);
+      return res;
+    } catch (e) {}
+  }
+  return { url: "" };
+}
+
+/* Carousel tiles */
+const wItems = WORLD.map((ws, i) => {
+  const el = document.createElement("div");
+  el.className = "st w";
+  const tile = document.createElement("div");
+  tile.className = "fallback wtile";
+  tile.innerHTML = '<span class="wflag"></span><span class="wname"></span>';
+  tile.querySelector(".wflag").textContent = ws.flag;
+  tile.querySelector(".wname").textContent = ws.name;
+  el.appendChild(tile);
+  el.addEventListener("click", () => {
+    if (typeof swiped !== "undefined" && swiped) return;
+    let o = ((i - wcur) % W + W) % W; if (o > W / 2) o -= W;
+    if (o === 0) wToggle(); else go(o);
+  });
+  carousel.appendChild(el);
+  return el;
+});
+function wLogo(i, url) {
+  if (!url) return;
+  const img = new Image();
+  img.onload = () => {
+    if (img.naturalWidth < 96) return;           // too small to look good, keep the tile
+    img.draggable = false; img.alt = WORLD[i].name;
+    const tile = wItems[i].querySelector(".wtile");
+    if (tile) tile.replaceWith(img);
+  };
+  img.src = url;
+}
+let wLogosAsked = false;
+function wLoadLogos() {
+  if (wLogosAsked) return;
+  wLogosAsked = true;
+  WORLD.forEach((ws, i) => wResolve(ws).then((r) => wLogo(i, r.logo)));
+}
+
+function wRender() {
+  const w = wItems[0].offsetWidth || 240;
+  wItems.forEach((el, i) => {
+    let o = ((i - wcur) % W + W) % W; if (o > W / 2) o -= W;
+    const a = Math.abs(o), k = Math.min(a, SLOT_X.length - 1);
+    el.style.transform = "translateX(" + (Math.sign(o) * SLOT_X[k] * w + dragX) + "px) scale(" + SLOT_SCALE[k] + ")";
+    el.style.opacity = SLOT_OPACITY[k];
+    el.style.zIndex = 10 - a;
+    el.style.filter = k === 0 ? "none" : "brightness(0.7)";
+    el.style.pointerEvents = a <= 2 ? "auto" : "none";
+    el.classList.toggle("on", o === 0);
+  });
+}
+function wGlow() {
+  const c = store.get("world:" + WORLD[wcur].name, null);
+  $("#glow").style.backgroundImage = c && c.logo ? "url('" + c.logo + "')" : "none";
+}
+
+function wRenderMeta(animate) {
+  const ws = WORLD[wcur];
+  const apply = () => {
+    $("#name").textContent = ws.name;
+    const h = $("#hlName");
+    h.textContent = ws.flag + "  " + ws.place + "  \u00B7  " + ws.genre;
+    h.classList.remove("empty");
+    hlShown = null;
+    if (typeof wGlow === "function") wGlow();
+  };
+  if (!animate) { apply(); return; }
+  clearTimeout(metaTimer);
+  document.querySelectorAll("#meta, #topName").forEach((e) => e.classList.add("fade"));
+  metaTimer = setTimeout(() => { apply(); document.querySelectorAll("#meta, #topName").forEach((e) => e.classList.remove("fade")); }, 150);
+}
+
+async function wPlay(i) {
+  const token = ++wToken;
+  wWant = true; wNowIdx = i;
+  setStatus(""); setBuffering(true);
+  const ws = WORLD[i];
+  const r = await wResolve(ws);
+  if (token !== wToken || !worldMode) return;
+  if (!r.url) { wWant = false; setBuffering(false); setPlaying(false); setStatus(ws.name + " isn't available right now. Try another station."); return; }
+  wLogo(i, r.logo);
+  wAudio.src = r.url;
+  const p = wAudio.play();
+  if (p && p.catch) p.catch((err) => {
+    if (token !== wToken) return;
+    wWant = false; setBuffering(false); setPlaying(false);
+    setStatus(err && err.name === "NotAllowedError" ? "Tap play to start" : ws.name + " isn't available right now. Try another station.");
+  });
+  if (r.uuid && r.srv) fetch(r.srv + "/json/url/" + r.uuid).catch(() => {});   // counts the listen on Radio Browser
+  wSession();
+}
+function wStop() {
+  wToken++; wWant = false;
+  wAudio.pause();
+  wAudio.removeAttribute("src");
+  try { wAudio.load(); } catch (e) {}
+}
+function wToggle() {
+  if (!wAudio.paused || wWant) { wActive = false; wStop(); setBuffering(false); setPlaying(false); }
+  else { wActive = true; wPlay(wcur); }
+}
+function wgo(step) {
+  wcur = ((wcur + step) % W + W) % W;
+  store.set("wstation", wcur);
+  wRender(); wRenderMeta(true);
+  clearTimeout(wTimer);
+  setStatus("");
+  if (wActive) { wStop(); wWant = true; wTimer = setTimeout(() => wPlay(wcur), 350); }
+}
+wAudio.addEventListener("playing", () => { if (worldMode) { setBuffering(false); setPlaying(true); setStatus(""); } });
+wAudio.addEventListener("waiting", () => { if (worldMode) setBuffering(true); });
+wAudio.addEventListener("pause", () => { if (worldMode) setPlaying(false); });
+wAudio.addEventListener("error", () => {
+  if (!worldMode || !wAudio.getAttribute("src")) return;
+  wWant = false; setBuffering(false); setPlaying(false);
+  store.set("world:" + WORLD[wNowIdx].name, null);       // look the stream up again next time
+  setStatus(WORLD[wNowIdx].name + " isn't available right now. Try another station.");
+});
+function wSession() {
+  if (!("mediaSession" in navigator)) return;
+  const ws = WORLD[wcur];
+  const c = store.get("world:" + ws.name, null);
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: ws.name, artist: ws.place + " \u00B7 On air", album: "World Radio",
+      artwork: [{ src: (c && c.logo) || new URL(ICON_DIR + "icon-192.png", location.href).href, sizes: "192x192" }],
+    });
+  } catch (e) {}
+}
+
+/* Switch between GTA Radio and World Radio */
+function setMode(world) {
+  if (world === worldMode) return;
+  const wasPlaying = world ? (!audio.paused || wantPlay) : (!wAudio.paused || wWant);
+  worldMode = world;
+  document.body.classList.toggle("world", world);
+  const btn = $("#modeBtn");
+  btn.querySelector(".mtext").textContent = world ? "GTA RADIO" : "WORLD RADIO";
+  btn.setAttribute("aria-label", world ? "Back to GTA Radio" : "Open World Radio");
+  setStatus("");
+  if (world) {
+    clearTimeout(switchTimer);
+    wantPlay = false; audio.pause();
+    setBuffering(false); setPlaying(false);
+    wLoadLogos();
+    wRender(); wRenderMeta(false);
+    wActive = wasPlaying;
+    if (wasPlaying) wPlay(wcur);
+  } else {
+    clearTimeout(wTimer); wActive = false; wStop();
+    setBuffering(false); setPlaying(false);
+    hlShown = null;
+    renderCarousel(); renderMeta(false);
+    live = true; updateLiveUI();
+    syncLive(wasPlaying);
+  }
+}
+$("#modeBtn").addEventListener("click", () => setMode(!worldMode));
 
 /* ---------- Start ---------- */
 setVolume(audio.volume, false);
