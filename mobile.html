@@ -169,6 +169,7 @@
   #live .ldot { border-radius: 50%; background: rgba(255,255,255,0.5); }
   #live.on { border-color: transparent; background: rgba(255,59,48,0.18); color: #ff5a4f; cursor: default; }
   #live.on .ldot { background: #ff3b30; animation: livepulse 1.6s ease-in-out infinite; }
+  #live { display: none !important; }   /* live broadcast removed */
   @keyframes livepulse { 50% { opacity: 0.35; } }
   #live { height: 28px; padding: 0 12px; border-radius: 14px; font-size: 14px; }
   #live .ldot { width: 8px; height: 8px; }
@@ -719,7 +720,7 @@ document.addEventListener("click", (e) => {
   autoBlocked = false;
   // Controls do their own thing (play, arrows, icons, seek bar...)
   if (e.target.closest && e.target.closest("button, .arrow, .st, .dot, .skip, .hl, #track, #vol, #live")) return;
-  if (!audio.paused) return;
+  if (worldMode ? !wAudio.paused : !audio.paused) return;
   setStatus("");
   if (worldMode) wToggle(); else if (live) syncLive(true); else togglePlay();
 });
@@ -1014,7 +1015,7 @@ function renderMarks(st, total) {
    then starts again. Its position comes from the clock, so everyone hears the same thing. */
 const LIVE_EPOCH = Date.UTC(2026, 11, 19, 0, 0, 0) / 1000;   // when the very first loop started
 const LIVE_TOLERANCE = 3;                                     // seconds of drift before resyncing
-let live = true;
+let live = false;   // the live broadcast is switched off
 function livePoint() {
   const totals = STATIONS.map(totalDur);
   const cycle = totals.reduce((a, b) => a + b, 0);
@@ -1343,7 +1344,8 @@ async function wPlay(i) {
   if (p && p.catch) p.catch((err) => {
     if (token !== wToken) return;
     wWant = false; setBuffering(false); setPlaying(false);
-    setStatus(err && err.name === "NotAllowedError" ? "Tap play to start" : ws.name + " isn't available right now. Try another station.");
+    if (err && err.name === "NotAllowedError") { autoBlocked = true; setStatus("Tap anywhere to start"); }
+    else setStatus(ws.name + " isn't available right now. Try another station.");
   });
   if (r.uuid && r.srv) fetch(r.srv + "/json/url/" + r.uuid).catch(() => {});   // counts the listen on Radio Browser
   wSession();
@@ -1388,9 +1390,9 @@ function wSession() {
 }
 
 /* Switch between GTA Radio and World Radio */
-function setMode(world) {
+function setMode(world, play) {
   if (world === worldMode) return;
-  const wasPlaying = world ? (!audio.paused || wantPlay) : (!wAudio.paused || wWant);
+  const wasPlaying = play !== undefined ? play : world ? (!audio.paused || wantPlay) : (!wAudio.paused || wWant);
   worldMode = world;
   document.body.classList.toggle("world", world);
   const btn = $("#modeBtn");
@@ -1410,8 +1412,7 @@ function setMode(world) {
     setBuffering(false); setPlaying(false);
     hlShown = null;
     renderCarousel(); renderMeta(false);
-    live = true; updateLiveUI();
-    syncLive(wasPlaying);
+    loadStation(cur, wasPlaying);   // carries on where you left this station
   }
 }
 $("#modeBtn").addEventListener("click", () => setMode(!worldMode));
@@ -1423,7 +1424,7 @@ renderMeta(false);
 addEventListener("resize", renderCarousel);
 requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
 updateLiveUI();
-syncLive(true);   // try to start right away; if the browser blocks it, the first touch starts it
+setMode(true, true);   // opens on World Radio; if the browser blocks sound, the first touch starts it
 requestAnimationFrame(tick);
 setInterval(savePos, 5000);
 addEventListener("pagehide", savePos);

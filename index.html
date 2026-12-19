@@ -169,6 +169,7 @@
   #live .ldot { border-radius: 50%; background: rgba(255,255,255,0.5); }
   #live.on { border-color: transparent; background: rgba(255,59,48,0.18); color: #ff5a4f; cursor: default; }
   #live.on .ldot { background: #ff3b30; animation: livepulse 1.6s ease-in-out infinite; }
+  #live { display: none !important; }   /* live broadcast removed */
   @keyframes livepulse { 50% { opacity: 0.35; } }
   #live { height: 62px; padding: 0 28px; border-radius: 31px; font-size: 38px; gap: 14px; border-width: 2.5px; }
   #live .ldot { width: 18px; height: 18px; }
@@ -969,7 +970,7 @@ function renderMarks(st, total) {
    then starts again. Its position comes from the clock, so everyone hears the same thing. */
 const LIVE_EPOCH = Date.UTC(2026, 11, 19, 0, 0, 0) / 1000;   // when the very first loop started
 const LIVE_TOLERANCE = 3;                                     // seconds of drift before resyncing
-let live = true;
+let live = false;   // the live broadcast is switched off
 function livePoint() {
   const totals = STATIONS.map(totalDur);
   const cycle = totals.reduce((a, b) => a + b, 0);
@@ -1356,9 +1357,9 @@ function wSession() {
 }
 
 /* Switch between GTA Radio and World Radio */
-function setMode(world) {
+function setMode(world, play) {
   if (world === worldMode) return;
-  const wasPlaying = world ? (!audio.paused || wantPlay) : (!wAudio.paused || wWant);
+  const wasPlaying = play !== undefined ? play : world ? (!audio.paused || wantPlay) : (!wAudio.paused || wWant);
   worldMode = world;
   document.body.classList.toggle("world", world);
   const btn = $("#modeBtn");
@@ -1378,8 +1379,7 @@ function setMode(world) {
     setBuffering(false); setPlaying(false);
     hlShown = null;
     renderCarousel(); renderMeta(false);
-    live = true; updateLiveUI();
-    syncLive(wasPlaying);
+    loadStation(cur, wasPlaying);   // carries on where you left this station
   }
 }
 $("#modeBtn").addEventListener("click", () => setMode(!worldMode));
@@ -1391,7 +1391,7 @@ renderCarousel();
 renderMeta(false);
 requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
 updateLiveUI();
-syncLive(AUTOPLAY);
+setMode(true, AUTOPLAY);   // opens on World Radio
 requestAnimationFrame(tick);
 setInterval(savePos, 5000);
 addEventListener("pagehide", savePos);
