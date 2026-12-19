@@ -1218,7 +1218,8 @@ const COUNTER_URL = "https://radio-visits.mofeh511.workers.dev";
    Real radio stations from around the world. Stream links come live from the
    free Radio Browser directory (radio-browser.info), so they stay up to date. */
 const WORLD = [
-  { name: "Dance Wave!",   q: ["Dance Wave!", "Dance Wave"], cc: "HU", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest",   genre: "Dance" },
+  { name: "Dance Wave!",   q: ["Dance Wave!", "Dance Wave"], cc: "", codec: "MP3", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "Dance" },
+  { name: "Dance Wave! 2", q: ["Dance Wave!", "Dance Wave"], cc: "", codec: "OGG", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "Dance \u00B7 2nd channel" },
   { name: "Anon.fm",       q: ["Anon.fm", "Anon FM", "anon.fm"], cc: "", flag: "\u{1F1F7}\u{1F1FA}", place: "Russia",   genre: "Listener DJs" },
   { name: "Power 106",     q: ["Power 106"],            cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    tunein: "34767", genre: "Hip hop" },
   { name: "Z100", q: ["Z100"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York", tunein: "29453", genre: "Pop hits" },
@@ -1257,19 +1258,26 @@ async function wResolve(ws) {
   // A working link is kept 2 days; a failed lookup is retried after 10 minutes.
   if (c && c.url && Date.now() - c.at < 2 * 86400000) return c;
   if (c && !c.url && Date.now() - c.at < 10 * 60000) return c;
-  const names = Array.isArray(ws.q) ? ws.q : [ws.q];
+  // A station can name its exact Radio Browser entry (uuid); otherwise it is searched by name.
+  const names = (ws.uuid ? ["#uuid"] : []).concat(Array.isArray(ws.q) ? ws.q : [ws.q]);
   for (const name of names) {
     for (const srv of RB_SERVERS) {
       let list;
       try {
-        const u = srv + "/json/stations/search?name=" + encodeURIComponent(name) + (ws.cc ? "&countrycode=" + ws.cc : "") +
-          "&hidebroken=true&order=votes&reverse=true&limit=20";
+        const u = name === "#uuid" ? srv + "/json/stations/byuuid/" + encodeURIComponent(ws.uuid)
+          : srv + "/json/stations/search?name=" + encodeURIComponent(name) + (ws.cc ? "&countrycode=" + ws.cc : "") +
+            "&hidebroken=true&order=votes&reverse=true&limit=20";
         const r = await fetch(u, { cache: "no-store" });
         if (!r.ok) continue;
         list = await r.json();
       } catch (e) { continue; }
+      // Two channels with the same name (Dance Wave!) are told apart by their audio format.
+      if (ws.codec) list = list.filter((s) => String(s.codec || "").toUpperCase() === ws.codec);
       // Only https streams play on an https page; HLS links play in fewer browsers, so they go last.
-      const ok = list.filter((s) => /^https:/i.test(s.url_resolved || "") && s.lastcheckok !== 0);
+      let ok = list.filter((s) => /^https:/i.test(s.url_resolved || "") && s.lastcheckok !== 0);
+      // Only plain http links listed? Many of those servers also answer on https, so try that.
+      if (!ok.length) ok = list.filter((s) => /^http:/i.test(s.url_resolved || "") && s.lastcheckok !== 0)
+        .map((s) => Object.assign({}, s, { url_resolved: s.url_resolved.replace(/^http:/i, "https:") }));
       ok.sort((a, b) => ((a.hls ? 1 : 0) - (b.hls ? 1 : 0)) || (b.votes - a.votes));
       const best = ok[0];
       if (best) {
