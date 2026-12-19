@@ -72,10 +72,10 @@
   }
   .arrow svg { width: 24px; height: 24px; }
   .arrow:hover { background: rgba(255,255,255,0.14); border-color: #fff; }
-  #prev { transform: translateX(-590px); }
-  #next { transform: translateX(590px); }
-  #prev:active { transform: translateX(-590px) scale(0.92); }
-  #next:active { transform: translateX(590px) scale(0.92); }
+  #prev { transform: translateX(-770px); }
+  #next { transform: translateX(770px); }
+  #prev:active { transform: translateX(-770px) scale(0.92); }
+  #next:active { transform: translateX(770px) scale(0.92); }
 
   /* Name under the selected icon */
   #meta {
@@ -591,7 +591,7 @@ const STATIONS = [
 const N = STATIONS.length;
 // Carousel slots: center, then 1 and 2 steps to each side, then hidden.
 const VISIBLE_SIDE = 2;                    // 2 per side = 5 icons shown
-const SLOT_X       = [0, 240, 450, 560];
+const SLOT_X       = [0, 300, 580, 720];
 const SLOT_SCALE   = [1, 0.78, 0.62, 0.5];
 const SLOT_OPACITY = [1, 0.8, 0.6, 0];
 const $ = (s) => document.querySelector(s);
@@ -1101,7 +1101,7 @@ function fit() {
     sx = innerWidth / w;
     sy = innerHeight / DESIGN_H;
   } else {
-    w = DESIGN_H * 5.47;
+    w = DESIGN_H * 7.91;
     sx = sy = Math.min(innerWidth / w, innerHeight / DESIGN_H);
     left = (innerWidth - w * sx) / 2;
     top = (innerHeight - DESIGN_H * sy) / 2;
