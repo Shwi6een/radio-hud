@@ -265,6 +265,8 @@ const ICON_DIR = "icons/";
 const PART_SECONDS_GUESS = 3000;
 // Start playing when the HUD is attached.
 const AUTOPLAY = true;
+// Volume every time the HUD starts (0.5 = 50%).
+const START_VOLUME = 0.5;
 // Station list, in carousel order. Files: <id>_p1.mp3, <id>_p2.mp3, ...
 // Icons: icons/<id>.png. The shown name is the id with "_" turned into spaces.
 // Add  name: "Other Name"  to a line to show a different name.
@@ -631,7 +633,7 @@ function totalDur(st) { return partStart(st, st.parts + 1); }
 /* ---------- Audio ---------- */
 const audio = new Audio();
 audio.preload = "auto";
-audio.volume = clamp(Number(store.get("vol", 0.8)), 0, 1);
+audio.volume = clamp(START_VOLUME, 0, 1);
 let lastVol = audio.volume || 0.8;
 
 function savePos() {
