@@ -1218,11 +1218,14 @@ const COUNTER_URL = "https://radio-visits.mofeh511.workers.dev";
    Real radio stations from around the world. Stream links come live from the
    free Radio Browser directory (radio-browser.info), so they stay up to date. */
 const WORLD = [
+  { name: "Dance Wave!",   q: ["Dance Wave!", "Dance Wave"], cc: "HU", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest",   genre: "Dance" },
+  { name: "Anon.fm",       q: ["Anon.fm", "Anon FM", "anon.fm"], cc: "", flag: "\u{1F1F7}\u{1F1FA}", place: "Russia",   genre: "Listener DJs" },
   { name: "Power 106",     q: ["Power 106"],            cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    tunein: "34767", genre: "Hip hop" },
   { name: "Z100", q: ["Z100"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York", tunein: "29453", genre: "Pop hits" },
   { name: "KIIS FM", q: ["KIIS"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles", tunein: "33122", genre: "Pop hits" },
   { name: "Power 105.1", q: ["Power 105.1", "Power 105"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York", tunein: "23150", genre: "Hip hop and R&B" },
   { name: "Real 92.3", q: ["Real 92.3"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles", tunein: "24698", genre: "Hip hop" },
+  { name: "El Zol 106.7",  q: ["El Zol 106.7", "Zol 106.7", "El Zol"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Miami", tunein: "22491", genre: "Latin hits and reggaeton" },
   { name: "Capital FM",    q: ["Capital"],              cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "London",         tunein: "16534", genre: "Hits" },
   { name: "KISS",          q: ["Kiss"],                 cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", tunein: "6004", genre: "Dance and hip hop" },
   { name: "NRJ",           q: ["NRJ"],                  cc: "FR", flag: "\u{1F1EB}\u{1F1F7}", place: "France",         tunein: "36505", genre: "Hits" },
@@ -1259,7 +1262,7 @@ async function wResolve(ws) {
     for (const srv of RB_SERVERS) {
       let list;
       try {
-        const u = srv + "/json/stations/search?name=" + encodeURIComponent(name) + "&countrycode=" + ws.cc +
+        const u = srv + "/json/stations/search?name=" + encodeURIComponent(name) + (ws.cc ? "&countrycode=" + ws.cc : "") +
           "&hidebroken=true&order=votes&reverse=true&limit=20";
         const r = await fetch(u, { cache: "no-store" });
         if (!r.ok) continue;
