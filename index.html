@@ -22,6 +22,25 @@
     -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent;
   }
+  /* ---- PC app (?desktop=1): no background, crisp, pinned to the top of the screen ---- */
+  html.desk, html.desk body { background: transparent; }
+  html.desk #stage {
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 8px rgba(0,0,0,0.55));
+    transition: transform 0.38s var(--ease), opacity 0.3s ease;
+  }
+  html.desk.hid #stage { transform: translateY(-115%); opacity: 0; pointer-events: none; }
+  #deskArrow { display: none; }
+  html.desk #deskArrow {
+    display: flex; position: fixed; left: 50%; top: 0; z-index: 50;
+    width: 64px; height: 28px; margin-left: -32px; border-radius: 14px;
+    align-items: center; justify-content: center; cursor: pointer;
+    background: rgba(15,15,18,0.82); border: 1.5px solid rgba(255,255,255,0.28);
+    transition: top 0.38s var(--ease), background 0.15s, transform 0.15s;
+  }
+  html.desk #deskArrow:hover { background: rgba(40,40,46,0.95); }
+  html.desk #deskArrow:active { transform: scale(0.92); }
+  html.desk #deskArrow svg { width: 26px; height: 26px; transition: transform 0.38s var(--ease); }
+  html.desk.hid #deskArrow svg { transform: rotate(180deg); }
   #stage {
     position: absolute; left: 0; top: 0;
     width: 1600px; height: 380px;
@@ -84,6 +103,7 @@
   }
   .st.on::after { opacity: 1; }
   .no-anim .st, .no-anim .st::after { transition: none !important; }
+  .st { transition-property: box-shadow, border-color !important; }   /* the wheel motion is drawn frame by frame */
 
   .arrow {
     position: absolute; top: 56px; left: 50%;
@@ -224,6 +244,7 @@
 </style>
 </head>
 <body>
+<div id="deskArrow" role="button" aria-label="Hide or show the player"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 15 12 8 19 15"/></svg></div>
 <div id="stage">
   <div id="carousel" class="no-anim">
     <div class="arrow" id="prev" role="button" aria-label="Previous station">
@@ -623,6 +644,9 @@ const SLOT_X       = [0, 300, 580, 720];
 const SLOT_SCALE   = [1, 0.78, 0.62, 0.5];
 const SLOT_OPACITY = [1, 0.8, 0.6, 0];
 const $ = (s) => document.querySelector(s);
+// Running inside the PC app (Shwi6een Radio for Windows)?
+const DESK = new URLSearchParams(location.search).get("desktop") === "1";
+if (DESK) document.documentElement.classList.add("desk");
 
 // Values live in memory, and in the browser's storage when it allows it.
 const memStore = {};
@@ -833,8 +857,9 @@ const items = STATIONS.map((st, i) => {
   const img = document.createElement("img");
   img.alt = displayName(st);
   img.draggable = false;
-  img.src = ICON_DIR + st.id + ".png";
+  img.src = (DESK ? ICON_DIR + "hd/" : ICON_DIR) + st.id + ".png";   // the PC app uses the sharper copies
   img.onerror = () => {
+    if (img.src.indexOf("/hd/") > -1) { img.src = ICON_DIR + st.id + ".png"; return; }
     const f = document.createElement("div");
     f.className = "fallback";
     f.textContent = displayName(st);
@@ -849,17 +874,51 @@ const items = STATIONS.map((st, i) => {
   return el;
 });
 
+/* ---------- Wheel motion ----------
+   Changing station rolls the icons along a curve, like a radio wheel:
+   every icon travels through the in-between spots instead of jumping. */
+const WHEEL_MS = 560;
+function wheelNew() { return { pos: null, from: 0, target: 0, last: 0, t0: 0, raf: 0 }; }
+function slotAt(arr, a) {
+  const k = Math.min(Math.floor(a), arr.length - 1), n = Math.min(k + 1, arr.length - 1);
+  return arr[k] + (arr[n] - arr[k]) * (a - k);
+}
+function wheelDraw(wh, els, count, unit, extraX, dim) {
+  els.forEach((el, i) => {
+    let o = ((i - wh.pos) % count + count) % count; if (o > count / 2) o -= count;
+    const a = Math.min(Math.abs(o), SLOT_X.length - 1);
+    const x = Math.sign(o) * slotAt(SLOT_X, a) * unit + extraX;
+    el.style.transform = "translateX(" + x.toFixed(1) + "px) perspective(900px) rotateY(" + (o * 22).toFixed(1) +
+      "deg) scale(" + slotAt(SLOT_SCALE, a).toFixed(4) + ")";
+    el.style.opacity = slotAt(SLOT_OPACITY, a).toFixed(3);
+    el.style.filter = a < 0.02 ? "none" : "brightness(" + (1 - dim * Math.min(a, 1)).toFixed(3) + ")";
+    el.style.zIndex = Math.round(20 - Math.abs(o) * 4);
+  });
+}
+// Move the wheel to station `cur` (shortest way round) and draw every frame until it settles.
+function wheelGo(wh, cur, count, draw) {
+  if (wh.pos === null) { wh.pos = wh.from = wh.target = wh.last = cur; draw(); return; }
+  let d = ((cur - wh.last) % count + count) % count; if (d > count / 2) d -= count;
+  wh.last = cur;
+  if (d) { wh.from = wh.pos; wh.target += d; wh.t0 = performance.now(); }
+  if (wh.raf) return;
+  const step = (now) => {
+    const t = Math.min(1, (now - wh.t0) / WHEEL_MS);
+    const e = 1 - Math.pow(1 - t, 3);                  // fast start, soft stop
+    wh.pos = wh.from + (wh.target - wh.from) * e;
+    draw();
+    wh.raf = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  step(performance.now());
+}
+const gtaWheel = wheelNew(), worldWheel = wheelNew();
+
 function renderCarousel() {
   if (worldMode) { wRender(); return; }
+  wheelGo(gtaWheel, cur, N, () => wheelDraw(gtaWheel, items, N, 1, 0, 0.25));
   items.forEach((el, i) => {
     let o = wrap(i - cur); if (o > N / 2) o -= N;
-    const a = Math.abs(o);
-    const k = Math.min(a, SLOT_X.length - 1);
-    el.style.transform = "translateX(" + Math.sign(o) * SLOT_X[k] + "px) scale(" + SLOT_SCALE[k] + ")";
-    el.style.opacity = SLOT_OPACITY[k];
-    el.style.filter = k === 0 ? "none" : "brightness(0.75)";
-    el.style.zIndex = 10 - a;
-    el.style.pointerEvents = a <= VISIBLE_SIDE ? "auto" : "none";
+    el.style.pointerEvents = Math.abs(o) <= VISIBLE_SIDE ? "auto" : "none";
     el.classList.toggle("on", o === 0);
   });
 }
@@ -1156,9 +1215,21 @@ function tick() {
    so the page pre-squeezes itself and looks right once stretched. */
 const DESIGN_H = 380;
 const FACE_ASPECT = Number(new URLSearchParams(location.search).get("a")) || 0;
+const DESK_ARROW = 40;   // room under the player for the arrow (px)
 function fit() {
   const stage = $("#stage");
   let w, sx, sy, left = 0, top = 0;
+  if (DESK) {
+    // Real-size layout with CSS zoom instead of a stretched picture: sharp text and icons.
+    w = DESIGN_H * 7.91;
+    const z = Math.min(innerWidth / w, (innerHeight - DESK_ARROW) / DESIGN_H);
+    stage.style.width = w + "px";
+    stage.style.zoom = z;
+    stage.style.left = ((innerWidth - w * z) / 2) / z + "px";
+    stage.style.top = "0px";
+    deskPlaceArrow(DESIGN_H * z);
+    return;
+  }
   if (FACE_ASPECT > 0) {
     w = DESIGN_H * FACE_ASPECT;
     sx = innerWidth / w;
@@ -1300,14 +1371,10 @@ function wLoadLogos() {
 }
 
 function wRender() {
+  wheelGo(worldWheel, wcur, W, () => wheelDraw(worldWheel, wItems, W, 1, 0, 0.25));
   wItems.forEach((el, i) => {
     let o = ((i - wcur) % W + W) % W; if (o > W / 2) o -= W;
-    const a = Math.abs(o), k = Math.min(a, SLOT_X.length - 1);
-    el.style.transform = "translateX(" + Math.sign(o) * SLOT_X[k] + "px) scale(" + SLOT_SCALE[k] + ")";
-    el.style.opacity = SLOT_OPACITY[k];
-    el.style.filter = k === 0 ? "none" : "brightness(0.75)";
-    el.style.zIndex = 10 - a;
-    el.style.pointerEvents = a <= VISIBLE_SIDE ? "auto" : "none";
+    el.style.pointerEvents = Math.abs(o) <= VISIBLE_SIDE ? "auto" : "none";
     el.classList.toggle("on", o === 0);
   });
 }
@@ -1528,6 +1595,89 @@ function hudSave() {
 }
 setInterval(hudSave, 3000);
 addEventListener("pagehide", hudSave);
+
+/* ---------- PC app ---------- */
+let deskStageH = 0;
+function deskPlaceArrow(h) {
+  if (h) deskStageH = h;
+  const a = $("#deskArrow");
+  a.style.top = (document.documentElement.classList.contains("hid") ? 4 : Math.round(deskStageH + 6)) + "px";
+}
+function deskToggle(force) {
+  const root = document.documentElement;
+  const hide = typeof force === "boolean" ? force : !root.classList.contains("hid");
+  root.classList.toggle("hid", hide);
+  store.set("deskHidden", hide);
+  deskPlaceArrow();
+  deskPoke();
+  if (window.radioApp && radioApp.hiddenChanged) radioApp.hiddenChanged(hide);
+}
+window.deskToggle = deskToggle;
+
+// Auto-hide: after some time with no touch on the player, it slides up by itself.
+// The app sets the time (Off / 10 / 30 / 60 s); 30 s until it says otherwise.
+let deskIdleMs = 30000, deskIdleT = 0, deskHover = false;
+function deskPoke() {
+  clearTimeout(deskIdleT);
+  if (!DESK || !deskIdleMs || document.documentElement.classList.contains("hid")) return;
+  deskIdleT = setTimeout(() => {
+    if (deskHover) return deskPoke();                 // mouse resting on the player: wait
+    if (!document.documentElement.classList.contains("hid")) deskToggle(true);
+  }, deskIdleMs);
+}
+window.deskSetAutoHide = (sec) => { deskIdleMs = Math.max(0, +sec || 0) * 1000; deskPoke(); };
+if (DESK) {
+  $("#deskArrow").addEventListener("click", () => deskToggle());
+  addEventListener("pointerdown", deskPoke, true);
+  addEventListener("wheel", deskPoke, { passive: true, capture: true });
+  if (store.get("deskHidden", false)) document.documentElement.classList.add("hid");
+  deskPoke();
+
+  // Clicks on empty, see-through parts go to whatever is behind the player.
+  if (window.radioApp && radioApp.setIgnore) {
+    let ign = null;
+    const setIgn = (v) => { if (v !== ign) { ign = v; radioApp.setIgnore(v); } };
+    addEventListener("mousemove", (e) => {
+      if (e.buttons) { deskPoke(); return setIgn(false); }   // keep dragging a bar even off it
+      let hit = false;
+      for (let t = e.target; t && t.nodeType === 1 && t !== document.body; t = t.parentElement) {
+        if (t.id === "deskArrow" || getComputedStyle(t).cursor === "pointer") { hit = true; break; }
+      }
+      deskHover = hit;
+      if (hit) deskPoke();
+      setIgn(!hit);
+    });
+    document.addEventListener("mouseleave", () => { deskHover = false; setIgn(true); });
+  }
+
+  // Keyboard media keys and the Windows media panel.
+  if ("mediaSession" in navigator) {
+    const ms = navigator.mediaSession;
+    const playing = () => worldMode ? !wAudio.paused : !audio.paused;
+    try {
+      ms.setActionHandler("play", () => { if (!playing()) (worldMode ? wToggle : togglePlay)(); });
+      ms.setActionHandler("pause", () => { if (playing()) (worldMode ? wToggle : togglePlay)(); });
+      ms.setActionHandler("nexttrack", () => worldMode ? wgo(1) : hlNextGo());
+      ms.setActionHandler("previoustrack", () => worldMode ? wgo(-1) : hlPrevGo());
+    } catch (e) {}
+    let lastMeta = "";
+    setInterval(() => {
+      try { ms.playbackState = playing() ? "playing" : "paused"; } catch (e) {}
+      if (worldMode) { lastMeta = ""; return; }      // World Radio sets its own (wSession)
+      const st = STATIONS[cur];
+      const song = ($("#hlName").textContent || "").replace(/^\u266A\s*/, "").trim();
+      const key = st.id + "|" + song;
+      if (key === lastMeta) return;
+      lastMeta = key;
+      try {
+        ms.metadata = new MediaMetadata({
+          title: song || displayName(st), artist: displayName(st), album: "GTA Radio",
+          artwork: [{ src: new URL(ICON_DIR + "hd/" + st.id + ".png", location.href).href, sizes: "552x552" }],
+        });
+      } catch (e) {}
+    }, 1500);
+  }
+}
 
 /* ---------- Start ---------- */
 fit();

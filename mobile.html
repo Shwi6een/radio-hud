@@ -75,6 +75,7 @@
   }
   .st.on::after { opacity: 1; }
   .no-anim .st, .no-anim .st::after { transition: none !important; }
+  .st { transition-property: box-shadow, border-color !important; }   /* the wheel motion is drawn frame by frame */
 
   /* Name */
   #meta { text-align: center; margin-top: 6px; min-height: 66px; transition: opacity 0.15s; }
@@ -852,17 +853,51 @@ const SLOT_SCALE = [1, 0.58, 0.42, 0.34];
 const SLOT_OPACITY = [1, 0.7, 0.35, 0];
 
 let dragX = 0;
+/* ---------- Wheel motion ----------
+   Changing station rolls the icons along a curve, like a radio wheel:
+   every icon travels through the in-between spots instead of jumping. */
+const WHEEL_MS = 560;
+function wheelNew() { return { pos: null, from: 0, target: 0, last: 0, t0: 0, raf: 0 }; }
+function slotAt(arr, a) {
+  const k = Math.min(Math.floor(a), arr.length - 1), n = Math.min(k + 1, arr.length - 1);
+  return arr[k] + (arr[n] - arr[k]) * (a - k);
+}
+function wheelDraw(wh, els, count, unit, extraX, dim) {
+  els.forEach((el, i) => {
+    let o = ((i - wh.pos) % count + count) % count; if (o > count / 2) o -= count;
+    const a = Math.min(Math.abs(o), SLOT_X.length - 1);
+    const x = Math.sign(o) * slotAt(SLOT_X, a) * unit + extraX;
+    el.style.transform = "translateX(" + x.toFixed(1) + "px) perspective(900px) rotateY(" + (o * 22).toFixed(1) +
+      "deg) scale(" + slotAt(SLOT_SCALE, a).toFixed(4) + ")";
+    el.style.opacity = slotAt(SLOT_OPACITY, a).toFixed(3);
+    el.style.filter = a < 0.02 ? "none" : "brightness(" + (1 - dim * Math.min(a, 1)).toFixed(3) + ")";
+    el.style.zIndex = Math.round(20 - Math.abs(o) * 4);
+  });
+}
+// Move the wheel to station `cur` (shortest way round) and draw every frame until it settles.
+function wheelGo(wh, cur, count, draw) {
+  if (wh.pos === null) { wh.pos = wh.from = wh.target = wh.last = cur; draw(); return; }
+  let d = ((cur - wh.last) % count + count) % count; if (d > count / 2) d -= count;
+  wh.last = cur;
+  if (d) { wh.from = wh.pos; wh.target += d; wh.t0 = performance.now(); }
+  if (wh.raf) return;
+  const step = (now) => {
+    const t = Math.min(1, (now - wh.t0) / WHEEL_MS);
+    const e = 1 - Math.pow(1 - t, 3);                  // fast start, soft stop
+    wh.pos = wh.from + (wh.target - wh.from) * e;
+    draw();
+    wh.raf = t < 1 ? requestAnimationFrame(step) : 0;
+  };
+  step(performance.now());
+}
+const gtaWheel = wheelNew(), worldWheel = wheelNew();
+
 function renderCarousel() {
   if (worldMode) { wRender(); return; }
-  const w = items[0].offsetWidth || 240;
+  wheelGo(gtaWheel, cur, N, () => wheelDraw(gtaWheel, items, N, (items[0].offsetWidth || 240), dragX, 0.3));
   items.forEach((el, i) => {
     let o = wrap(i - cur); if (o > N / 2) o -= N;
-    const a = Math.abs(o), k = Math.min(a, SLOT_X.length - 1);
-    el.style.transform = "translateX(" + (Math.sign(o) * SLOT_X[k] * w + dragX) + "px) scale(" + SLOT_SCALE[k] + ")";
-    el.style.opacity = SLOT_OPACITY[k];
-    el.style.zIndex = 10 - a;
-    el.style.filter = k === 0 ? "none" : "brightness(0.7)";
-    el.style.pointerEvents = a <= 2 ? "auto" : "none";
+    el.style.pointerEvents = Math.abs(o) <= 2 ? "auto" : "none";
     el.classList.toggle("on", o === 0);
   });
   [...dots.children].forEach((d, i) => d.classList.toggle("on", i === cur));
@@ -1302,15 +1337,10 @@ function wLoadLogos() {
 }
 
 function wRender() {
-  const w = wItems[0].offsetWidth || 240;
+  wheelGo(worldWheel, wcur, W, () => wheelDraw(worldWheel, wItems, W, (wItems[0].offsetWidth || 240), dragX, 0.3));
   wItems.forEach((el, i) => {
     let o = ((i - wcur) % W + W) % W; if (o > W / 2) o -= W;
-    const a = Math.abs(o), k = Math.min(a, SLOT_X.length - 1);
-    el.style.transform = "translateX(" + (Math.sign(o) * SLOT_X[k] * w + dragX) + "px) scale(" + SLOT_SCALE[k] + ")";
-    el.style.opacity = SLOT_OPACITY[k];
-    el.style.zIndex = 10 - a;
-    el.style.filter = k === 0 ? "none" : "brightness(0.7)";
-    el.style.pointerEvents = a <= 2 ? "auto" : "none";
+    el.style.pointerEvents = Math.abs(o) <= 2 ? "auto" : "none";
     el.classList.toggle("on", o === 0);
   });
 }
