@@ -1270,7 +1270,9 @@ async function wResolve(ws) {
       ok.sort((a, b) => ((a.hls ? 1 : 0) - (b.hls ? 1 : 0)) || (b.votes - a.votes));
       const best = ok[0];
       if (best) {
-        const res = { url: best.url_resolved, uuid: best.stationuuid, logo: /^https:/i.test(best.favicon || "") ? best.favicon : "", srv: srv, at: Date.now() };
+        // Up to 3 other links for the same station, tried if the first one won't play.
+        const alts = ok.slice(1).map((x) => x.url_resolved).filter((u, j, a) => u !== best.url_resolved && a.indexOf(u) === j).slice(0, 3);
+        const res = { url: best.url_resolved, alts: alts, uuid: best.stationuuid, logo: /^https:/i.test(best.favicon || "") ? best.favicon : "", srv: srv, at: Date.now() };
         store.set(key, res);
         return res;
       }
@@ -1375,19 +1377,44 @@ async function wPlay(i) {
   if (token !== wToken || !worldMode) return;
   if (!r.url) { wWant = false; setBuffering(false); setPlaying(false); setStatus(ws.name + " isn't available right now. Try another station."); return; }
   // logos are handled by wLoadLogos
-  wAudio.src = r.url;
-  const p = wAudio.play();
-  if (p && p.catch) p.catch((err) => {
-    if (token !== wToken) return;
-    wWant = false; setBuffering(false); setPlaying(false);
-    if (err && err.name === "NotAllowedError") { autoBlocked = true; setStatus("Tap anywhere to start"); }
-    else setStatus(ws.name + " isn't available right now. Try another station.");
-  });
+  wTryUrl(token, ws, [r.url].concat(r.alts || []), 0);
   if (r.uuid && r.srv) fetch(r.srv + "/json/url/" + r.uuid).catch(() => {});   // counts the listen on Radio Browser
   wSession();
 }
+// Try the station's links one after another until one plays.
+// A link counts as failed on an error, or if it hasn't started after 12 seconds.
+let wTryNext = null, wStallT = 0;
+function wTryUrl(token, ws, urls, k) {
+  clearTimeout(wStallT);
+  if (token !== wToken) return;
+  if (k >= urls.length) {
+    wTryNext = null;
+    wWant = false; setBuffering(false); setPlaying(false);
+    store.set("world:" + ws.name, null);                 // look the station up again next time
+    setStatus(ws.name + " isn't available right now. Try another station.");
+    return;
+  }
+  let done = false;
+  const next = () => { if (done || token !== wToken) return; done = true; wTryUrl(token, ws, urls, k + 1); };
+  wTryNext = next;
+  wAudio.src = urls[k];
+  wStallT = setTimeout(next, 12000);
+  const p = wAudio.play();
+  if (p && p.catch) p.catch((err) => {
+    if (token !== wToken || done) return;
+    if (err && err.name === "NotAllowedError") {
+      done = true; clearTimeout(wStallT);
+      wWant = false; setBuffering(false); setPlaying(false);
+      { autoBlocked = true; setStatus("Tap anywhere to start"); }
+      return;
+    }
+    if (err && err.name === "AbortError") return;      // the link was changed on purpose
+    next();
+  });
+}
 function wStop() {
   wToken++; wWant = false;
+  clearTimeout(wStallT); wTryNext = null;
   wNpReset();
   wAudio.pause();
   wAudio.removeAttribute("src");
@@ -1405,14 +1432,12 @@ function wgo(step) {
   setStatus("");
   if (wActive) { wStop(); wWant = true; wTimer = setTimeout(() => wPlay(wcur), 350); }
 }
-wAudio.addEventListener("playing", () => { if (worldMode) { setBuffering(false); setPlaying(true); setStatus(""); } });
+wAudio.addEventListener("playing", () => { clearTimeout(wStallT); if (worldMode) { setBuffering(false); setPlaying(true); setStatus(""); } });
 wAudio.addEventListener("waiting", () => { if (worldMode) setBuffering(true); });
 wAudio.addEventListener("pause", () => { if (worldMode) setPlaying(false); });
 wAudio.addEventListener("error", () => {
   if (!worldMode || !wAudio.getAttribute("src")) return;
-  wWant = false; setBuffering(false); setPlaying(false);
-  store.set("world:" + WORLD[wNowIdx].name, null);       // look the stream up again next time
-  setStatus(WORLD[wNowIdx].name + " isn't available right now. Try another station.");
+  if (wTryNext) wTryNext();                               // try the station's next link
 });
 function wSession() {
   if (!("mediaSession" in navigator)) return;
