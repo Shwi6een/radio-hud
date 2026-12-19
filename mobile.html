@@ -1179,18 +1179,20 @@ const COUNTER_URL = "https://radio-visits.mofeh511.workers.dev";
    Real radio stations from around the world. Stream links come live from the
    free Radio Browser directory (radio-browser.info), so they stay up to date. */
 const WORLD = [
-  { name: "MBC FM",      q: "MBC FM",      cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Khaleeji hits" },
-  { name: "Rotana FM",   q: "Rotana",      cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Arabic hits" },
-  { name: "Mix FM",      q: "Mix FM",      cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Hits" },
-  { name: "Panorama FM", q: "Panorama",    cc: "SA", flag: "\u{1F1F8}\u{1F1E6}", place: "Saudi Arabia",   genre: "Arabic hits" },
-  { name: "Hot 97",      q: "Hot 97",      cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York",       genre: "Hip hop" },
-  { name: "Power 106",   q: "Power 106",   cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    genre: "Hip hop" },
-  { name: "BBC Radio 1", q: "BBC Radio 1", cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", genre: "Pop" },
-  { name: "Capital FM",  q: "Capital",     cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "London",         genre: "Hits" },
-  { name: "KISS",        q: "Kiss",        cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", genre: "Dance and hip hop" },
-  { name: "NRJ",         q: "NRJ",         cc: "FR", flag: "\u{1F1EB}\u{1F1F7}", place: "France",         genre: "Hits" },
-  { name: "La Mega",     q: "La Mega",     cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Reggaeton" },
-  { name: "Tropicana",   q: "Tropicana",   cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Salsa and reggaeton" },
+  { name: "Power 106",     q: ["Power 106"],            cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    genre: "Hip hop" },
+  { name: "Capital FM",    q: ["Capital"],              cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "London",         genre: "Hits" },
+  { name: "KISS",          q: ["Kiss"],                 cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", genre: "Dance and hip hop" },
+  { name: "NRJ",           q: ["NRJ"],                  cc: "FR", flag: "\u{1F1EB}\u{1F1F7}", place: "France",         genre: "Hits" },
+  { name: "La Mega",       q: ["La Mega"],              cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Reggaeton" },
+  { name: "Tropicana",     q: ["Tropicana"],            cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       genre: "Salsa and reggaeton" },
+  { name: "Radio Carolina",q: ["Carolina"],             cc: "CL", flag: "\u{1F1E8}\u{1F1F1}", place: "Chile",          genre: "Reggaeton and urban" },
+  { name: "Corazón FM",    q: ["Corazon", "Corazón"],   cc: "CL", flag: "\u{1F1E8}\u{1F1F1}", place: "Chile",          genre: "Tropical and cumbia" },
+  { name: "La Zona",       q: ["La Zona"],              cc: "PE", flag: "\u{1F1F5}\u{1F1EA}", place: "Peru",           genre: "Reggaeton" },
+  { name: "Radio Moda",    q: ["Moda"],                 cc: "PE", flag: "\u{1F1F5}\u{1F1EA}", place: "Peru",           genre: "Urban and cumbia" },
+  { name: "La 100",        q: ["La 100", "FM 100"],     cc: "AR", flag: "\u{1F1E6}\u{1F1F7}", place: "Buenos Aires",   genre: "Latin pop hits" },
+  { name: "La Otra FM",    q: ["La Otra"],              cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        genre: "Salsa and tropical" },
+  { name: "Radio Canela",  q: ["Canela"],               cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        genre: "Tropical and reggaeton" },
+  { name: "Jovem Pan",     q: ["Jovem Pan"],            cc: "BR", flag: "\u{1F1E7}\u{1F1F7}", place: "Brazil",         genre: "Pop hits" },
 ];
 const RB_SERVERS = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info",
                     "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info",
@@ -1208,24 +1210,35 @@ wAudio.volume = audio.volume;
 async function wResolve(ws) {
   const key = "world:" + ws.name;
   const c = store.get(key, null);
+  // A working link is kept 2 days; a failed lookup is retried after 10 minutes.
   if (c && c.url && Date.now() - c.at < 2 * 86400000) return c;
-  for (const srv of RB_SERVERS) {
-    try {
-      const u = srv + "/json/stations/search?name=" + encodeURIComponent(ws.q) + "&countrycode=" + ws.cc +
-        "&hidebroken=true&order=votes&reverse=true&limit=20";
-      const r = await fetch(u, { cache: "no-store" });
-      if (!r.ok) continue;
-      const list = await r.json();
+  if (c && !c.url && Date.now() - c.at < 10 * 60000) return c;
+  const names = Array.isArray(ws.q) ? ws.q : [ws.q];
+  for (const name of names) {
+    for (const srv of RB_SERVERS) {
+      let list;
+      try {
+        const u = srv + "/json/stations/search?name=" + encodeURIComponent(name) + "&countrycode=" + ws.cc +
+          "&hidebroken=true&order=votes&reverse=true&limit=20";
+        const r = await fetch(u, { cache: "no-store" });
+        if (!r.ok) continue;
+        list = await r.json();
+      } catch (e) { continue; }
+      // Only https streams play on an https page; HLS links play in fewer browsers, so they go last.
       const ok = list.filter((s) => /^https:/i.test(s.url_resolved || "") && s.lastcheckok !== 0);
       ok.sort((a, b) => ((a.hls ? 1 : 0) - (b.hls ? 1 : 0)) || (b.votes - a.votes));
       const best = ok[0];
-      const res = best ? { url: best.url_resolved, uuid: best.stationuuid, logo: /^https:/i.test(best.favicon || "") ? best.favicon : "", srv: srv, at: Date.now() }
-                       : { url: "", at: Date.now() };
-      store.set(key, res);
-      return res;
-    } catch (e) {}
+      if (best) {
+        const res = { url: best.url_resolved, uuid: best.stationuuid, logo: /^https:/i.test(best.favicon || "") ? best.favicon : "", srv: srv, at: Date.now() };
+        store.set(key, res);
+        return res;
+      }
+      break;   // this server answered; try the next name
+    }
   }
-  return { url: "" };
+  const miss = { url: "", at: Date.now() };
+  store.set(key, miss);
+  return miss;
 }
 
 /* Carousel tiles */
