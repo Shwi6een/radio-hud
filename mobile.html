@@ -191,9 +191,20 @@
     #carousel { flex: 0 0 52%; margin: 0; height: calc(100vh - 20px); min-height: 0; }
     #side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
     #name { font-size: 26px; }
-    #controls { gap: 26px; margin: 8px 0 4px; }
-    #play { width: 64px; height: 64px; }
+    #carousel {
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+    }
+    #controls { gap: clamp(4px, 1.6vw, 18px); margin: 8px 0 4px; }
+    #play { width: clamp(50px, 7.6vw, 68px); height: clamp(50px, 7.6vw, 68px); }
+    #play svg { width: 48%; height: 48%; }
+    .skip { width: clamp(42px, 6.2vw, 56px); height: clamp(42px, 6.2vw, 56px); }
+    .skip svg { width: 88%; height: 88%; }
+    .hl { width: clamp(36px, 5.2vw, 46px); height: clamp(36px, 5.2vw, 46px); }
+    .hl svg { width: 64%; height: 64%; }
   }
+  /* Buttons keep their round shape and never get squeezed */
+  #play, .skip, .hl, .arrow, #live { flex: none; }
   #visits {
     position: fixed; z-index: 5; pointer-events: none; display: none; align-items: center; gap: 6px;
     top: calc(env(safe-area-inset-top) + 12px); right: calc(env(safe-area-inset-right) + 16px);
