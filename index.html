@@ -1289,7 +1289,8 @@ function wRenderMeta(animate) {
   const apply = () => {
     $("#name").textContent = ws.name;
     const h = $("#hlName");
-    h.textContent = ws.flag + "  " + ws.place + "  \u00B7  " + ws.genre;
+    const song = wSongFor === wcur && wSong;
+    h.textContent = song ? "\u266A " + song : ws.flag + "  " + ws.place + "  \u00B7  " + ws.genre;
     h.classList.remove("empty");
     hlShown = null;
     if (typeof wGlow === "function") wGlow();
@@ -1321,6 +1322,7 @@ async function wPlay(i) {
 }
 function wStop() {
   wToken++; wWant = false;
+  wNpReset();
   wAudio.pause();
   wAudio.removeAttribute("src");
   try { wAudio.load(); } catch (e) {}
@@ -1352,17 +1354,106 @@ function wSession() {
   const c = store.get("world:" + ws.name, null);
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: ws.name, artist: ws.place + " \u00B7 On air", album: "World Radio",
+      title: (wSongFor === wcur && wSong) || ws.name,
+      artist: (wSongFor === wcur && wSong) ? ws.name : ws.place + " \u00B7 On air", album: "World Radio",
       artwork: [{ src: wLogoDone[wcur] || (c && c.logo) || new URL(ICON_DIR + "icon-192.png", location.href).href, sizes: "192x192" }],
     });
   } catch (e) {}
 }
+
+/* ---------- World Radio: song now playing ----------
+   Many stations send the song title inside the stream (ICY data); some also list it on TuneIn.
+   The page checks every 30 seconds while a station plays. If a station sends nothing,
+   the line under the name keeps showing its city and style. */
+let wSong = "", wSongFor = -1, wNpFor = -1, wNpTimer = 0, wNpToken = 0;
+const wNpNoIcy = {}, wNpNoTi = {};
+function wCleanSong(t, ws) {
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  if (t.length < 3 || /^\d+$/.test(t)) return "";
+  const low = t.toLowerCase(), nm = ws.name.toLowerCase();
+  if (low === nm) return "";
+  if (/^(advert|commercial|spot|ad ?break|publicidad|unknown|untitled|live|en vivo|ao vivo)\b/.test(low)) return "";
+  if (/\.(mp3|m4a|aac|ogg)$/.test(low) || /^https?:/.test(low)) return "";
+  if (low.indexOf(nm) === 0 && t.indexOf(" - ") < 0) return "";
+  return t;
+}
+function wDecode(bytes) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch (e) { return new TextDecoder("latin1").decode(bytes); }
+}
+async function wIcyTitle(url, signal) {
+  const r = await fetch(url, { headers: { "Icy-MetaData": "1" }, signal: signal, cache: "no-store" });
+  const mi = parseInt(r.headers.get("icy-metaint") || "0", 10);
+  if (!r.ok || !mi || !r.body) throw new Error("no icy");
+  const rd = r.body.getReader();
+  let buf = new Uint8Array(0);
+  const need = async (n) => {
+    while (buf.length < n) {
+      const c = await rd.read();
+      if (c.done) throw new Error("ended");
+      const nb = new Uint8Array(buf.length + c.value.length); nb.set(buf); nb.set(c.value, buf.length); buf = nb;
+    }
+  };
+  try {
+    await need(mi + 1);
+    const len = buf[mi] * 16;
+    if (!len) return "";
+    await need(mi + 1 + len);
+    const m = /StreamTitle='(.*?)';/.exec(wDecode(buf.slice(mi + 1, mi + 1 + len)));
+    return m ? m[1] : "";
+  } finally { try { rd.cancel(); } catch (e) {} }
+}
+async function wTuneInTitle(ws, signal) {
+  const r = await fetch("https://feed.tunein.com/profiles/s" + ws.tunein + "/nowPlaying", { signal: signal, cache: "no-store" });
+  if (!r.ok) throw new Error("tunein " + r.status);
+  const j = await r.json();
+  const s = j.Secondary || {};
+  if (s.Title) return s.Subtitle ? s.Title + " - " + s.Subtitle : s.Title;
+  const h = (j.Header && j.Header.Subtitle) || "";
+  return h.indexOf(" - ") > 0 ? h : "";
+}
+async function wTry(fn, ms) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), ms);
+  try { return await fn(ctl.signal); } finally { clearTimeout(to); ctl.abort(); }
+}
+async function wNpPoll() {
+  clearTimeout(wNpTimer);
+  const i = wNowIdx;
+  if (!worldMode || i < 0 || wAudio.paused) return;
+  const ws = WORLD[i], token = ++wNpToken, url = wAudio.getAttribute("src");
+  let t = "";
+  if (url && !wNpNoIcy[ws.name]) {
+    try { t = await wTry((sig) => wIcyTitle(url, sig), 10000); }
+    catch (e) { if (e.name !== "AbortError") wNpNoIcy[ws.name] = 1; }
+  }
+  if (!wCleanSong(t, ws) && ws.tunein && !wNpNoTi[ws.name]) {
+    try { t = await wTry((sig) => wTuneInTitle(ws, sig), 8000); }
+    catch (e) { if (e.name !== "AbortError") wNpNoTi[ws.name] = 1; }
+  }
+  if (token !== wNpToken || wNowIdx !== i || !worldMode) return;
+  t = wCleanSong(t, ws);
+  if (t !== wSong || wSongFor !== i) {
+    wSong = t; wSongFor = i;
+    if (wcur === i) wRenderMeta(false);
+    wSession();
+  }
+  if (!(wNpNoIcy[ws.name] && (wNpNoTi[ws.name] || !ws.tunein))) wNpTimer = setTimeout(wNpPoll, 30000);
+}
+function wNpReset() {
+  clearTimeout(wNpTimer); wNpToken++; wNpFor = -1;
+  if (wSong) { wSong = ""; wSongFor = -1; if (worldMode) wRenderMeta(false); }
+}
+wAudio.addEventListener("playing", () => {
+  if (worldMode && wNpFor !== wNowIdx) { wNpFor = wNowIdx; wSong = ""; wSongFor = -1; wNpPoll(); }
+});
 
 /* Switch between GTA Radio and World Radio */
 function setMode(world, play) {
   if (world === worldMode) return;
   const wasPlaying = play !== undefined ? play : world ? (!audio.paused || wantPlay) : (!wAudio.paused || wWant);
   worldMode = world;
+  store.set("mode", world ? "world" : "gta");
   document.body.classList.toggle("world", world);
   const btn = $("#modeBtn");
   btn.querySelector(".mtext").textContent = world ? "GTA RADIO" : "WORLD RADIO";
@@ -1393,7 +1484,9 @@ renderCarousel();
 renderMeta(false);
 requestAnimationFrame(() => requestAnimationFrame(() => carousel.classList.remove("no-anim")));
 updateLiveUI();
-loadStation(cur, AUTOPLAY);   // opens on GTA Radio, where you left off
+// Opens where you left: GTA Radio (same station and spot) or World Radio (same station).
+if (store.get("mode", "gta") === "world") setMode(true, AUTOPLAY);
+else loadStation(cur, AUTOPLAY);
 requestAnimationFrame(tick);
 setInterval(savePos, 5000);
 addEventListener("pagehide", savePos);
