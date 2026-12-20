@@ -74,6 +74,11 @@
   #bPlay.busy { animation: pulse 1.2s infinite; }
   @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(250,134,51,.35); } }
 
+  #vol { position: absolute; left: 2150px; top: 405px; width: 340px; height: 40px; }
+  #vol svg { position: absolute; left: 0; top: 2px; width: 36px; height: 36px; fill: #fff; }
+  #volBar { position: absolute; left: 50px; right: 0; top: 16px; height: 8px; background: #555; border-radius: 4px; }
+  #volFill { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; border-radius: 4px; }
+  #volKnob { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); }
   #tap { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72);
     color: #fff; font: bold 52px Arial, sans-serif; letter-spacing: 2px; }
   #tap.show { display: flex; }
@@ -100,6 +105,9 @@
   <div class="cb" id="bPrev"><svg viewBox="0 0 24 24"><path d="M6 6h2.2v12H6zM9.5 12 18 6v12z"/></svg></div>
   <div class="cb" id="bPlay"><svg viewBox="0 0 24 24" id="playIcon"></svg></div>
   <div class="cb" id="bNext"><svg viewBox="0 0 24 24"><path d="M15.8 6H18v12h-2.2zM6 6l8.5 6L6 18z"/></svg></div>
+
+  <div id="vol"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
+    <div id="volBar"><div id="volFill"></div><div id="volKnob"></div></div></div>
 
   <div id="right">
     <div id="clock">--:--</div>
@@ -521,6 +529,7 @@ function readHash() {
     o: Number(h.get("o")) || 0,
     t: Number(h.get("t")) || Math.floor(Date.now() / 1000),
     p: h.get("p") !== "0",
+    vol: h.get("vol") == null ? 100 : Math.max(0, Math.min(100, Number(h.get("vol")) || 0)),
   };
 }
 
@@ -883,9 +892,15 @@ function tick() {
 }
 
 /* ================== Apply a new state ================== */
+function setVol(v) {
+  [A, B, W].forEach((a) => { a.volume = v / 100; });
+  $("#volFill").style.width = v + "%";
+  $("#volKnob").style.left = v + "%";
+}
 function apply(n) {
   const old = S;
   S = n;
+  setVol(n.vol);
   const modeChanged = !old || old.m !== n.m || old.p !== n.p;
   if (n.m === "g") {
     if (modeChanged || old.s !== n.s || old.o !== n.o || old.t !== n.t) {
