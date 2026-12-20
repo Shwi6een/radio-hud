@@ -225,6 +225,9 @@
     opacity: 0; animation: spin 0.9s linear infinite; transition: opacity 0.2s;
   }
   #play.buffering::before { opacity: 1; }
+  /* HUD: no endless animations while nothing is happening */
+  html.hud #play:not(.buffering)::before { animation: none; }
+  html.hud .ldot { animation: none !important; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
   #transport { display: flex; align-items: center; gap: 40px; }
@@ -664,6 +667,10 @@ const $ = (s) => document.querySelector(s);
 // Running inside the PC app (Shwi6een Radio for Windows)?
 const DESK = new URLSearchParams(location.search).get("desktop") === "1";
 if (DESK) document.documentElement.classList.add("desk");
+// Running on the Second Life HUD? (its script adds ?a=). The HUD gets a lighter page:
+// Second Life turns every frame into a texture, so less motion means a smoother game.
+const HUD = !DESK && Number(new URLSearchParams(location.search).get("a")) > 0;
+if (HUD) document.documentElement.classList.add("hud");
 
 // Values live in memory, and in the browser's storage when it allows it.
 const memStore = {};
@@ -818,7 +825,7 @@ function warmNow() {
   if (isFinite(audio.duration) && audio.duration - audio.currentTime < 90) {
     want.push({ idx: loadedIdx, part: part < st.parts ? part + 1 : 1, time: 0 });
   }
-  [wrap(loadedIdx + 1), wrap(loadedIdx - 1)].forEach((i) => {
+  if (!HUD) [wrap(loadedIdx + 1), wrap(loadedIdx - 1)].forEach((i) => {   // the HUD skips the neighbours
     if (i === loadedIdx) return;
     const s2 = STATIONS[i], sv = positions[s2.id] || { part: 1, time: 0 };
     want.push({ idx: i, part: clamp(sv.part | 0 || 1, 1, s2.parts), time: sv.time || 0 });
@@ -981,10 +988,11 @@ function wheelDraw(wh, els, count, unit, extraX, dim) {
     let o = ((i - wh.pos) % count + count) % count; if (o > count / 2) o -= count;
     const a = Math.min(Math.abs(o), SLOT_X.length - 1);
     const x = Math.sign(o) * slotAt(SLOT_X, a) * unit + extraX;
-    el.style.transform = "translateX(" + x.toFixed(1) + "px) perspective(900px) rotateY(" + (o * 22).toFixed(1) +
+    el.style.transform = HUD ? "translateX(" + x.toFixed(1) + "px) scale(" + slotAt(SLOT_SCALE, a).toFixed(4) + ")" :
+      "translateX(" + x.toFixed(1) + "px) perspective(900px) rotateY(" + (o * 22).toFixed(1) +
       "deg) scale(" + slotAt(SLOT_SCALE, a).toFixed(4) + ")";
     el.style.opacity = slotAt(SLOT_OPACITY, a).toFixed(3);
-    el.style.filter = a < 0.02 ? "none" : "brightness(" + (1 - dim * Math.min(a, 1)).toFixed(3) + ")";
+    el.style.filter = HUD || a < 0.02 ? "none" : "brightness(" + (1 - dim * Math.min(a, 1)).toFixed(3) + ")";
     el.style.zIndex = Math.round(20 - Math.abs(o) * 4);
   });
 }
@@ -1289,7 +1297,7 @@ document.addEventListener("keydown", (e) => {
 
 /* ---------- Render loop ---------- */
 function tick() {
-  if (worldMode) { requestAnimationFrame(tick); return; }
+  if (worldMode) { nextTick(); return; }
   const st = seekStation();
   const total = totalDur(st);
   const now = loadedIdx === cur ? globalNow() : partStart(st, (positions[st.id] || {}).part || 1) + ((positions[st.id] || {}).time || 0);
@@ -1299,7 +1307,11 @@ function tick() {
   $("#tLeft").textContent = fmt(now);
   $("#tRight").textContent = "-" + fmt(total - now);
   if (dragging || hovering) $("#bubble").textContent = fmt(previewFrac * total);
-  requestAnimationFrame(tick);
+  nextTick();
+}
+function nextTick() {
+  if (HUD && !dragging && !hovering) setTimeout(tick, 250);
+  else requestAnimationFrame(tick);
 }
 
 /* ---------- Fit the design to the HUD face ----------
@@ -1701,7 +1713,7 @@ async function wNpPoll() {
     if (wcur === i) wRenderMeta(false);
     wSession();
   }
-  if (!(wNpNoIcy[ws.name] && (wNpNoTi[ws.name] || !ws.tunein))) wNpTimer = setTimeout(wNpPoll, 30000);
+  if (!(wNpNoIcy[ws.name] && (wNpNoTi[ws.name] || !ws.tunein))) wNpTimer = setTimeout(wNpPoll, HUD ? 60000 : 30000);
 }
 function wNpReset() {
   clearTimeout(wNpTimer); wNpToken++; wNpFor = -1;
