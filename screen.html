@@ -904,12 +904,11 @@ function apply(n) {
 }
 
 /* ================== Fit the page to the screen ================== */
+// The page always fills the whole media area, even if it is not 2540 x 500 in shape:
+// the glass stretches it back to the right shape, and touches line up with the buttons.
 function fit() {
-  const s = Math.min(innerWidth / 2540, innerHeight / 500);
   const st = $("#stage");
-  st.style.transform = "scale(" + s + ")";
-  st.style.left = ((innerWidth - 2540 * s) / 2) + "px";
-  st.style.top = ((innerHeight - 500 * s) / 2) + "px";
+  st.style.transform = "scale(" + (innerWidth / 2540) + "," + (innerHeight / 500) + ")";
 }
 addEventListener("resize", fit);
 fit();
