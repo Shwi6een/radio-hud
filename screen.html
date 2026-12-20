@@ -1,0 +1,925 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shwi Radio - Club Screen</title>
+<!--
+  Club screen page for Shwi Radio (Second Life).
+  The screen's script puts the state in the address after "#":
+    m = g (GTA Radio) or w (World Radio)
+    s = GTA station, w = World station (numbers in list order)
+    o = GTA position in seconds at time t (unix seconds)
+    p = 1 playing, 0 off
+  Everyone who looks at the screen loads the same address, so everyone hears the same thing.
+  The GTA position is worked out from the clock, so all listeners stay on the same second.
+-->
+<style>
+  :root { --acc: #fa8633; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #050506; overflow: hidden; font-family: Arial, Helvetica, sans-serif;
+    user-select: none; -webkit-user-select: none; cursor: default; }
+  #stage { position: absolute; left: 0; top: 0; width: 2540px; height: 500px; transform-origin: 0 0;
+    background: radial-gradient(ellipse at 50% 40%, #16161a, #050506 70%); overflow: hidden; }
+
+  #created { position: absolute; left: 50px; top: 40px; color: #888; font-size: 22px; }
+  #created b { color: #fff; font-size: 30px; }
+
+  .mode { position: absolute; left: 50px; width: 300px; height: 80px; display: flex; align-items: center; justify-content: center;
+    border-radius: 14px; border: 2px solid #444; color: #aaa; font: bold 34px Arial, sans-serif; letter-spacing: 2px; transition: all .3s; }
+  .mode.on { border-color: var(--acc); color: #fff; background: rgba(250,134,51,.13); box-shadow: 0 0 14px rgba(250,134,51,.35); }
+  #bG { top: 130px; } #bW { top: 228px; }
+
+  #right { position: absolute; right: 50px; top: 40px; text-align: right; color: #fff; }
+  #clock { font: bold 64px Arial, sans-serif; letter-spacing: 2px; }
+  #slt { color: #aaa; font-size: 24px; margin-top: 6px; }
+  #onair { display: inline-block; margin-top: 18px; color: var(--acc); font: bold 26px Arial, sans-serif;
+    border: 2px solid var(--acc); padding: 6px 16px; border-radius: 30px; }
+  #onair i { font-style: normal; animation: blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  #sync { color: #2fe06a; font-size: 22px; margin-top: 14px; }
+
+  #name { position: absolute; top: 20px; left: 400px; right: 400px; text-align: center; color: #fff;
+    font: bold 46px Arial, sans-serif; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .2s; }
+
+  .tile { position: absolute; top: 175px; transform: translate(-50%, -50%); border-radius: 14px; overflow: hidden;
+    transition: left .45s ease, width .45s ease, height .45s ease, opacity .45s ease, box-shadow .45s; background: #222; }
+  .tile.flat { transition: none; }
+  .tile img { width: 100%; height: 100%; display: block; object-fit: cover; }
+  .tile.c { outline: 5px solid #fff; box-shadow: 0 0 30px var(--acc); }
+  .tile .lg { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; font: bold 22px Arial, sans-serif; text-align: center; padding: 8px; background: linear-gradient(160deg, #2b2b33, #111); }
+  .tile .lg span { font-size: 40px; margin-bottom: 6px; }
+  .arr { position: absolute; top: 175px; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50%;
+    border: 3px solid #777; display: flex; align-items: center; justify-content: center; }
+  .arr svg { width: 30px; height: 30px; fill: #ddd; }
+
+  #song { position: absolute; top: 288px; left: 400px; right: 400px; text-align: center; color: #f5b82e;
+    font: bold 36px Arial, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .2s; }
+  #song.dim { color: #bbb; }
+
+  #seekWrap.hide, #onair.hide { display: none; }
+  #seek { position: absolute; left: 520px; width: 1500px; top: 356px; height: 8px; background: #444; border-radius: 4px; }
+  #fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--acc); border-radius: 4px; }
+  #knob { position: absolute; left: 0; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); }
+  .t { position: absolute; top: 342px; color: #fff; font: bold 30px Arial, sans-serif; }
+  #tl { right: 2050px; } #tr { left: 2050px; }
+
+  .cb { position: absolute; top: 425px; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; }
+  .cb svg { fill: #fff; }
+  #bPrev { left: 1130px; } #bNext { left: 1410px; }
+  #bPrev svg, #bNext svg { width: 46px; height: 46px; }
+  #bPlay { left: 1270px; width: 80px; height: 80px; border-radius: 50%; background: #fff; }
+  #bPlay svg { width: 36px; height: 36px; fill: #000; }
+  #bPlay.busy { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 10px rgba(250,134,51,.35); } }
+
+  #tap { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72);
+    color: #fff; font: bold 52px Arial, sans-serif; letter-spacing: 2px; }
+  #tap.show { display: flex; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="created">Created by : <b>Shwi</b></div>
+  <div class="mode" id="bG">GTA RADIO</div>
+  <div class="mode" id="bW">WORLD RADIO</div>
+
+  <div id="name"></div>
+  <div id="wheel"></div>
+  <div class="arr" style="left:390px"><svg viewBox="0 0 24 24"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg></div>
+  <div class="arr" style="left:2150px"><svg viewBox="0 0 24 24"><path d="M8.6 18.6 10 20l8-8-8-8-1.4 1.4 6.6 6.6z"/></svg></div>
+  <div id="song"></div>
+
+  <div id="seekWrap">
+    <div class="t" id="tl">0:00</div>
+    <div id="seek"><div id="fill"></div><div id="knob"></div></div>
+    <div class="t" id="tr">0:00</div>
+  </div>
+
+  <div class="cb" id="bPrev"><svg viewBox="0 0 24 24"><path d="M6 6h2.2v12H6zM9.5 12 18 6v12z"/></svg></div>
+  <div class="cb" id="bPlay"><svg viewBox="0 0 24 24" id="playIcon"></svg></div>
+  <div class="cb" id="bNext"><svg viewBox="0 0 24 24"><path d="M15.8 6H18v12h-2.2zM6 6l8.5 6L6 18z"/></svg></div>
+
+  <div id="right">
+    <div id="clock">--:--</div>
+    <div id="slt">SL TIME</div>
+    <div id="onair" class="hide"><i>&#9679;</i> ON AIR</div>
+    <div id="sync">&#10226; synced for everyone</div>
+  </div>
+
+  <div id="tap">CLICK TO LISTEN</div>
+</div>
+
+<script>
+"use strict";
+/* ================== Settings ================== */
+const AUDIO_BASE = "https://radio.shwi6een.com";   // song files (Cloudflare R2)
+const ICON_DIR = "icons/hd/";                       // GTA station icons
+const SLOT = 230;                                   // space between icons on the wheel
+const SIZES = [184, 160, 130, 100];                 // icon size by distance from the middle
+const ALPHA = [1, 0.85, 0.65, 0.45];
+const CX = 1270;                                    // middle of the wheel
+
+/* ================== Stations (copied from index.html) ================== */
+const STATIONS = [
+  // lengths: the exact length of each part in seconds (from durations.html). The live broadcast depends on them.
+  // highlights: [time, name] pairs. The time counts from the start of the whole song
+  // (all parts together), like "3:40" or "1:04:19". Example:
+  //   highlights: [["4:00", "Song - Artist"], ["7:30", "Song - Artist"]]
+  // The buttons next to the 15s buttons jump between them, and the current name shows under the station.
+  // offset: seconds added to every highlight time of that station (use it if the file runs a few seconds late or early).
+  { id: "Cocoteo_FM", parts: 3, lengths: [2955.979, 3024.21, 567.786], offset: 0, highlights: [
+    ["0:00", "X - Jhayco"],
+    ["3:21", "Hecho Para Ti - Latin Mafia / Omar Apollo"],
+    ["5:50", "Suave Mix Blass Remix - Calle 13"],
+    ["9:46", "Ni Le Cabe - Young Miko"],
+    ["14:12", "Mariposas En El Estomago - Rainao / El Laberinto del Coco"],
+    ["17:45", "Eoo - Bad Bunny"],
+    ["21:23", "Sin Dormir - Slow Jamz"],
+    ["24:53", "Malvada - BB Trickz"],
+    ["26:59", "Celos - Tokischa / Bulin 47"],
+    ["30:32", "Si Es Trucho Es Trucho - Axel Rulay / Farruko / El Alfa"],
+    ["34:31", "Girl - Myke Towers"],
+    ["39:06", "Sandunguea - Arca"],
+    ["43:44", "Suzuki - Fuerza Regida"],
+    ["45:29", "Se Me Nota - Chimbala / Omega / Bone"],
+    ["48:38", "Macacoa - Rauw Alejandro"],
+    ["51:40", "Intocable - Don Omar"],
+    ["55:00", "Canalla - Romeo Santos / El Chaval de la Bachata"],
+    ["59:51", "Pepas - Farruko"],
+    ["1:05:01", "El Makinon - Karol G / Mariah Angeliq"],
+    ["1:08:10", "La Mama De La Mama - El Alfa / El Cherry Scom / CJ"],
+    ["1:13:02", "Otra Noche En Miami - Bad Bunny"],
+    ["1:17:13", "Amanece - Anuel AA / Haze"],
+    ["1:20:30", "Nuestra Cancion - Elvis Crespo"],
+    ["1:25:32", "La Pari - MJ Nebreda"],
+    ["1:28:29", "Chorrito Pa Las Animas - Feid"],
+    ["1:31:16", "Largate - Kali Uchis / Helado Negro"],
+    ["1:35:43", "Besito - Judeline"],
+    ["1:38:48", "Candy - Rosalía"],
+    ["1:41:35", "Mojabi Ghost - Bad Bunny / Tainy"],
+    ["1:46:45", "Dumbai - Ca7riel / Paco Amoroso"],
+  ] },
+  { id: "Dirty_South_Classics_FM", parts: 4, lengths: [2996.021, 3040.299, 2985.154, 1431.47], offset: 0, highlights: [
+    ["0:00", "Big Pimpin - Jay-Z / UGK"],
+    ["4:39", "Skrilla - Kodak Black"],
+    ["8:13", "What U Gon Do - Lil Jon / Eastside Boyz / Lil Scrappy"],
+    ["15:29", "Still Ballin - 2Pac / Trick Daddy"],
+    ["18:31", "Hard Out Here - Three 6 Mafia / Paula Campbell"],
+    ["20:52", "Da Baddest Bitch - Trina"],
+    ["24:41", "Like A Pimp Dsc - David Banner / Lil' Flip"],
+    ["30:55", "Hustlin - Rick Ross"],
+    ["35:19", "Dey Know - Shawty Lo"],
+    ["38:02", "Where Dem Dollas At - Gangsta Boo / DJ Paul / Juicy J"],
+    ["43:44", "A Milli - Lil Wayne"],
+    ["47:56", "Shorty Wanna Ride - Young Buck"],
+    ["52:36", "Damn It Feels Good - Geto Boys"],
+    ["56:52", "Born And Raised - DJ Khaled / Trick Daddy / Rick Ross / Pitbull"],
+    ["1:01:28", "Im A Thug - Trick Daddy"],
+    ["1:06:47", "Bitch Im Me - Brisco"],
+    ["1:10:25", "Its Goin Down - Yung Joc / Nitti"],
+    ["1:14:35", "White Tee - Dem Franchize Boyz"],
+    ["1:18:38", "Seen It All - Jeezy / Jay-Z"],
+    ["1:23:46", "Players Ball - OutKast"],
+    ["1:28:15", "No Lie - 2 Chainz / Drake"],
+    ["1:32:21", "Slow Motion Dsc - Juvenile / Soulja Slim"],
+    ["1:37:40", "Holidae In - Chingy / Ludacris / Snoop Dogg"],
+    ["1:42:47", "Rubber Band Man - T.I."],
+    ["1:47:02", "Knuck If You Buck Dsc - Crime Mob / Lil Scrappy"],
+    ["1:51:52", "Choppa Style - Choppa Style / Master P"],
+    ["1:55:56", "Bling Bling - B.G. / Big Tymers / Hot Boys"],
+    ["2:03:08", "Freaky Girl - Gucci Mane"],
+    ["2:07:10", "Whats Happenin - Ying Yang Twins / Trick Daddy"],
+    ["2:11:30", "Freekaleek - Petey Pablo"],
+    ["2:15:26", "Pop Bottles - Birdman / Lil Wayne"],
+    ["2:19:52", "Back Then - Mike Jones"],
+    ["2:24:23", "One Stunna - Big Tymers / Juvenile / Lil Wayne"],
+    ["2:30:46", "Step In The Arena - Gang Starr"],
+    ["2:34:00", "Who Dat - JT Money / Sole"],
+    ["2:38:16", "Side To Side - Three 6 Mafia"],
+    ["2:42:33", "Lemonade - Gucci Mane"],
+    ["2:46:46", "Push It - Rick Ross"],
+    ["2:50:30", "Helluvalife - Gorilla Zoe / Gucci Mane / OJ da Juiceman"],
+  ] },
+  { id: "Flash_FM", parts: 7, lengths: [2982.307, 3013.314, 3006.862, 2969.272, 2971.519, 3050.408, 2708.126], offset: 0, highlights: [
+    ["0:00", "Hold On Were Going Home - Drake"],
+    ["3:26", "Someday - Mariah Carey"],
+    ["7:28", "Good 4 U - Olivia Rodrigo"],
+    ["10:28", "Electric Feel - MGMT"],
+    ["16:14", "Crazy For You - Lana Del Rey"],
+    ["19:47", "Lunch - Billie Eilish"],
+    ["23:01", "So Hot - Prospa / Halsey"],
+    ["25:42", "Mr Cool - Kenya Grace"],
+    ["31:47", "Flowers In A Hurricane - Justice / Tame Impala / SZA / King Gizzard & the Lizard Wizard"],
+    ["34:55", "Around The World - Daft Punk"],
+    ["39:13", "Wild Ones - Jessie Murph / Jelly Roll"],
+    ["43:21", "Lean On - Major Lazer / DJ Snake / MØ"],
+    ["46:28", "Dvno - Justice"],
+    ["51:50", "Oyster - Chloe Moriondo"],
+    ["54:52", "Gabriela - Katseye"],
+    ["1:01:01", "Forever More - Moloko"],
+    ["1:04:44", "Dj Got Us Fallin In Love - Usher / Pitbull"],
+    ["1:08:23", "Lazy - Xpress 2 / David Byrne"],
+    ["1:14:28", "Lost - Frank Ocean"],
+    ["1:18:26", "Lemon - U2"],
+    ["1:23:05", "Sweet Like Candy - Camila Cabello"],
+    ["1:28:35", "Fame Is A Gun - Addison Rae"],
+    ["1:31:36", "Prove It To You - Brittany Howard"],
+    ["1:35:06", "Rich Girl - Gwen Stefani / Eve"],
+    ["1:38:43", "Pumped Up Kicks - Foster the People"],
+    ["1:44:10", "Blood In Your Eyes - Tove Lo"],
+    ["1:46:41", "Cola - CamelPhat / Elderbrook"],
+    ["1:50:40", "Run Away With Me - Carly Rae Jepsen"],
+    ["1:56:47", "Friends - Justin Bieber / BloodPop"],
+    ["2:01:32", "Earthquake - Jisoo"],
+    ["2:05:18", "Be Her - Ella Langley"],
+    ["2:11:01", "Wanderlust - The Weeknd"],
+    ["2:16:02", "Spinning Around - Kylie Minogue"],
+    ["2:19:01", "Cool Kids - Echosmith"],
+    ["2:24:23", "Go Easy - Dua Lipa"],
+    ["2:27:41", "Give Me All Your Luvin - Madonna / Nicki Minaj / M.I.A."],
+    ["2:31:08", "Mine O Mine - Aluna / Jaydag"],
+    ["2:35:51", "Unwritten - Natasha Bedingfield"],
+    ["2:40:20", "Crush - Jennifer Paige"],
+    ["2:43:41", "Jaded - Disclosure"],
+    ["2:50:03", "Sports Car - Tate McRae"],
+    ["2:52:58", "Break Free - Ariana Grande / Zedd"],
+    ["2:56:34", "Sexy Magic - Fred again.. / Ca7riel / Paco Amoroso / PinkPantheress / Étienne de Crécy"],
+    ["3:01:58", "Green Light - Lorde"],
+    ["3:05:51", "Cheap Thrills - Sia"],
+    ["3:08:58", "Motivation - Kelly Rowland"],
+    ["3:14:57", "My Only Vice - Justice / The Weeknd"],
+    ["3:20:10", "The Nights Coming - Justice"],
+    ["3:25:51", "Love Sex Magic - Ciara / Justin Timberlake"],
+    ["3:31:56", "Houdini - Dua Lipa"],
+    ["3:35:07", "Girls - TSHA / Rose Gray"],
+    ["3:38:37", "Only Happy When It Rains - Garbage"],
+    ["3:44:18", "Strict Machine - Goldfrapp"],
+    ["3:47:58", "Bulletproof - La Roux"],
+    ["3:51:13", "Turn Me On - Kevin Lyttle"],
+    ["3:56:02", "Move Your Body - Xpansions"],
+    ["3:59:58", "No Rain No Flowers - The Black Keys"],
+    ["4:02:59", "Last Thing You Need - Morgan Wallen"],
+    ["4:08:31", "Thats Not My Name - The Ting Tings"],
+    ["4:13:11", "Tenderoni - Kele"],
+    ["4:20:22", "Trdwfe - Rina Sawayama"],
+    ["4:23:13", "Inner Smile - Texas"],
+    ["4:28:25", "Good Ones - Charli XCX"],
+    ["4:30:46", "Dare - Gorillaz / Shaun Ryder / Roses Gabor"],
+    ["4:37:26", "Adventure Of A Lifetime - Coldplay"],
+    ["4:41:52", "Fastlove - George Michael"],
+    ["4:48:48", "Heat - Tove Lo / SG Lewis"],
+    ["4:52:27", "Got Your Money - Ol' Dirty Bastard / Kelis"],
+    ["4:55:25", "Shine - Booty Luv"],
+    ["5:01:00", "Disparate Youth - Santigold"],
+    ["5:05:34", "Midnight Sun - Zara Larsson / PinkPantheress"],
+    ["5:08:18", "Candy - Mandy Moore"],
+    ["5:14:05", "Hot To Go - Chappell Roan"],
+    ["5:17:15", "Powertrip - Jennie"],
+    ["5:20:23", "What You Waiting For - Gwen Stefani"],
+    ["5:25:28", "Persuasive - Doechii / SZA"],
+    ["5:28:24", "Blow My Mind - Robyn / Ca7riel / Paco Amoroso"],
+    ["5:31:33", "1901 - Phoenix"],
+    ["5:36:20", "People Watching - Sam Fender"],
+    ["5:41:24", "Show Me Love - Robyn"],
+  ] },
+  { id: "The_Chamber_FM", parts: 3, lengths: [3031.104, 2974.705, 635.179], offset: 0, highlights: [
+    ["0:00", "Seek And Destroy - Metallica"],
+    ["7:17", "Panorama - Voivod"],
+    ["10:27", "Master Of Puppets - Metallica"],
+    ["19:15", "We Rock - Dio / Black Sabbath"],
+    ["23:30", "Rotten To The Core - Overkill"],
+    ["28:25", "Bonded By Blood - Exodus"],
+    ["33:25", "Countess Bathory - Venom"],
+    ["38:38", "Sober - Tool"],
+    ["43:48", "Im Broken - Pantera"],
+    ["48:13", "Payback - Slayer"],
+    ["51:28", "Hammerhead - Flotsam and Jetsam"],
+    ["57:24", "Symphony Of Destruction - Megadeth"],
+    ["1:01:34", "Mutual Death Warrant - Power Trip"],
+    ["1:07:04", "Raining Blood - Slayer"],
+    ["1:10:11", "Sugar - System of a Down"],
+    ["1:12:42", "I Am The Law - Anthrax"],
+    ["1:20:13", "Over The Wall - Testament"],
+    ["1:24:36", "I - Black Sabbath / Dio"],
+    ["1:29:36", "Territory - Sepultura"],
+    ["1:36:55", "Blood And Thunder - Mastodon"],
+    ["1:40:49", "Freewheel Burning - Judas Priest"],
+    ["1:46:26", "The Trooper - Iron Maiden"],
+  ] },
+  { id: "The_Vault_FM", parts: 2, lengths: [3020.045, 1994.974], offset: 0, highlights: [
+    ["0:00", "XTC - DJ Koze"],
+    ["4:31", "Nothing But You (DJ Tennis Remix) - Bob Moses"],
+    ["7:12", "Simulation (Mano Le Tough Remix) - Róisín Murphy"],
+    ["10:55", "Chimicalissimo - Argoman"],
+    ["14:27", "Trippy Yeah - Jimi Jules / Black Coffee"],
+    ["18:27", "My Computer - Adana Twins / Glowal"],
+    ["22:40", "Lost Without You - Skream / Fletch"],
+    ["27:17", "Rej - Âme"],
+    ["30:10", "Personal - Jaden Thompson / Rampa / Nafe Smallz"],
+    ["33:37", "Pick Up The Phone - PAWSA / Nate Dogg"],
+    ["36:27", "Armed - Pryda"],
+    ["39:57", "Return To Bhibo - Barry Can't Swim"],
+    ["44:12", "E Samba 2018 - Junior Jack / Tube & Berger"],
+    ["46:26", "Brighter Days (Marco Lys Remix) - Cajmere / Dajae"],
+    ["49:09", "Damn - Dom Dolla / Solomun"],
+    ["54:34", "Different Side - Michael Bibi / KinAhau / Audio Bullys"],
+    ["59:07", "Don't Play Around - KETTAMA / Chris Stassy"],
+    ["1:02:25", "Yumi - Notre Dame"],
+    ["1:07:31", "Ye Ye - Daphni"],
+    ["1:09:23", "Baby (Tony Romera Remix) - Four Tet"],
+    ["1:13:09", "Simple Times - SG Lewis / DJ Seinfeld"],
+    ["1:15:39", "Bismuth - Renato Cohen"],
+    ["1:18:29", "West Coast (Solomun Remix) - Lana Del Rey"],
+  ] },
+  { id: "Thrillbilly_Mud_Club_FM", parts: 2, lengths: [3016.449, 2004.57], offset: 0, highlights: [
+    ["0:00", "White Tee - Dem Franchize Boyz"],
+    ["3:50", "Seek And Destroy - Metallica"],
+    ["10:53", "Freak On A Leash - Korn"],
+    ["14:47", "Raining Blood - Slayer"],
+    ["17:45", "Freewheel Burning - Judas Priest"],
+    ["22:08", "Blood And Thunder - Mastodon"],
+    ["25:58", "Symphony Of Destruction - Megadeth"],
+    ["29:56", "I Am The Law - Anthrax"],
+    ["36:02", "What U Gon Do - Lil Jon / Eastside Boyz / Lil Scrappy"],
+    ["41:16", "Hard Out Here - Three 6 Mafia / Paula Campbell"],
+    ["43:34", "Im Broken - Pantera"],
+    ["47:40", "Sugar - System of a Down"],
+    ["50:09", "Its Goin Down - Yung Joc / Nitti"],
+    ["54:01", "Master Of Puppets - Metallica"],
+    ["1:02:19", "Payback - Slayer"],
+    ["1:05:24", "Like A Pimp Dsc - David Banner / Lil' Flip"],
+    ["1:09:31", "In The End - Linkin Park"],
+    ["1:12:44", "Panorama - Voivod"],
+    ["1:15:37", "Shorty Wanna Ride - Young Buck"],
+    ["1:20:07", "Knuck If You Buck Dsc - Crime Mob / Lil Scrappy"],
+  ] },
+  { id: "VCRR_FM", parts: 6, lengths: [2938.651, 3008.241, 3029.949, 3062.576, 2964.904, 1102.504], offset: 0, highlights: [
+    ["0:00", "Dont Chart - Cardi B"],
+    ["2:43", "Mo Bamba - Sheck Wes"],
+    ["5:44", "2 Phones - Kevin Gates"],
+    ["9:35", "Soak City - 310babii / Blueface / Tyga / Blue Bucks Clan / OhGeesy"],
+    ["15:04", "Off My Chest - DJ Stevie J"],
+    ["16:37", "T-Shirt - Migos"],
+    ["21:15", "Count Up - Gunna"],
+    ["25:00", "Back On The Road - Icewear Vezzo"],
+    ["26:34", "Rock N Roll - Central Cee"],
+    ["28:38", "Fla Flow - Denzel Curry / 454 / Dwnply"],
+    ["32:05", "Ahh Yeah - Playboi Carti"],
+    ["33:50", "Contest - Travis Scott / SoFaygo"],
+    ["39:35", "Dum Dumb And Dumber - Lil Baby / Young Thug / Future"],
+    ["44:37", "Cashout - SoFaygo"],
+    ["46:21", "Go Go Go - Bunna B"],
+    ["48:37", "Pound Town - Sexyy Red / Tay Keith"],
+    ["50:53", "Big Mama - Latto"],
+    ["52:24", "Left Wrist - BossMan Dlow"],
+    ["55:53", "Help Me - Real Boston Richey"],
+    ["58:56", "Nokia - Drake"],
+    ["1:03:02", "Ikyfl - Tee Grizzley"],
+    ["1:06:46", "Skeeyee - Sexyy Red"],
+    ["1:09:58", "Wassup Gway - Famous Sally / YB"],
+    ["1:12:07", "Super Gremlin - Kodak Black"],
+    ["1:16:03", "7 62 God - Pooh Shiesty"],
+    ["1:18:42", "I Just Came To Pop It - Offset"],
+    ["1:20:48", "Wakin Up Flex - Young Thug / Metro Boomin"],
+    ["1:22:47", "Players - Coi Leray"],
+    ["1:26:40", "Friend Do Remix - Bellygang Kushington / YK Niece"],
+    ["1:29:40", "Fried - Future / Metro Boomin"],
+    ["1:32:57", "Nonstop - Drake"],
+    ["1:38:26", "Dior - Pop Smoke"],
+    ["1:41:56", "Lets Rock - Kodak Black / Don Toliver"],
+    ["1:46:22", "Just Wanna Rock - Lil Uzi Vert"],
+    ["1:49:55", "Outside - Cardi B"],
+    ["1:53:52", "Tgif - GloRilla"],
+    ["1:56:26", "Digits - Young Thug"],
+    ["2:00:56", "Hoochie Coochie - Sexyy Red"],
+    ["2:03:25", "Vibin With The Dimez - Real Dimez"],
+    ["2:05:23", "Cookin - 21 Savage / Metro Boomin / Future"],
+    ["2:07:22", "Bad And Boujee - Migos / Lil Uzi Vert"],
+    ["2:14:16", "No Sucker - Lil Baby / Moneybagg Yo"],
+    ["2:17:28", "Rckstrliving - HXG / Tana / Quavo"],
+    ["2:20:42", "One Of Them Ones - Mustard / Quavo / Rob49"],
+    ["2:25:42", "Maybach Coupe - Key Glock / Tay Keith"],
+    ["2:28:27", "WHATCHU KNO ABOUT ME - GloRilla / Sexyy Red"],
+    ["2:30:54", "Get Money Anthem - JT / City Girls"],
+    ["2:33:10", "Dummy - Key Glock"],
+    ["2:37:23", "Cooties Remix - Real Dimez / Sexyy Red"],
+    ["2:40:22", "Blow A Check - Zoey Dollaz"],
+    ["2:43:21", "Roll In Peace - Kodak Black / XXXTentacion"],
+    ["2:48:10", "Shake Dat Ass - BossMan Dlow"],
+    ["2:51:42", "Bulletproof Ski Mask - Real Dimez / Dwnply / Denzel Curry"],
+    ["2:55:42", "Sicko Mode - Travis Scott / Drake"],
+    ["3:01:16", "All There - Jeezy / Bankroll Fresh"],
+    ["3:05:07", "She Make It Clap - Soulja Boy / French Montana"],
+    ["3:07:58", "Whim Whamiee - Pluto / YK Niece"],
+    ["3:10:05", "Band4band - Central Cee / Lil Baby"],
+    ["3:12:38", "Brokey - Latto"],
+    ["3:17:49", "Go Shorty - Latto / Flo Milli"],
+    ["3:20:37", "Boss Shit - ATL Jacob / Big Boss Vette / Rushdee"],
+    ["3:22:50", "All Da Smoke - Future / Young Thug"],
+    ["3:25:44", "Dimez Fth Dirty - Real Dimez"],
+    ["3:29:16", "Bills Paid - DJ Khaled / Latto / City Girls / JT"],
+    ["3:32:39", "H Two O - Don Toliver"],
+    ["3:35:21", "Gass - Travis Scott / Nemzzz"],
+    ["3:38:59", "Unforgettable - French Montana / Swae Lee"],
+    ["3:43:08", "Xanny Family - Future"],
+    ["3:46:15", "Got Dat - Pooh Shiesty"],
+    ["3:50:27", "Mr Pot Scraper - BossMan Dlow"],
+    ["3:54:06", "No Flockin - Kodak Black"],
+    ["3:56:56", "712pm - Future"],
+    ["3:59:40", "Rake It Up - Yo Gotti / Nicki Minaj"],
+    ["4:05:31", "Type Shit - Future / Metro Boomin / Travis Scott / Playboi Carti"],
+    ["4:09:02", "Thats It - Yung Lean / Future / Metro Boomin"],
+    ["4:11:40", "Dimez Fth Clean - Real Dimez"],
+    ["4:14:54", "Don Da Da - Young Nudy"],
+    ["4:18:04", "Up - Cardi B"],
+    ["4:21:00", "Fien - Travis Scott / Playboi Carti"],
+    ["4:25:36", "Rhyno - Travis Scott"],
+  ] },
+];
+
+const WORLD = [
+  { name: "Dance Wave!",   stream: "https://dancewave.online/dance.mp3", logo: "https://dancewave.online/dw_logo.png",
+    q: ["Dance Wave!"], cc: "", flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "Dance \u00B7 2000s to today" },
+  { name: "Dance Wave Retro!", q: ["Dance Wave Retro", "Dance Wave! Retro"], cc: "", logo: "https://dancewave.online/dw_logo.png",
+    flag: "\u{1F1ED}\u{1F1FA}", place: "Budapest", genre: "90s dance" },
+  { name: "Power 106",     q: ["Power 106"],            cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles",    tunein: "34767", genre: "Hip hop" },
+  { name: "Z100", q: ["Z100"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York", tunein: "29453", genre: "Pop hits" },
+  { name: "KIIS FM", q: ["KIIS"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles", tunein: "33122", genre: "Pop hits" },
+  { name: "Power 105.1", q: ["Power 105.1", "Power 105"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "New York", tunein: "23150", genre: "Hip hop and R&B" },
+  { name: "Real 92.3", q: ["Real 92.3"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Los Angeles", tunein: "24698", genre: "Hip hop" },
+  { name: "El Zol 106.7",  q: ["El Zol 106.7", "Zol 106.7", "El Zol"], cc: "US", flag: "\u{1F1FA}\u{1F1F8}", place: "Miami", tunein: "22491", genre: "Latin hits and reggaeton" },
+  { name: "Capital FM",    q: ["Capital"],              cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "London",         tunein: "16534", genre: "Hits" },
+  { name: "KISS",          q: ["Kiss"],                 cc: "GB", flag: "\u{1F1EC}\u{1F1E7}", place: "United Kingdom", tunein: "6004", genre: "Dance and hip hop" },
+  { name: "NRJ",           q: ["NRJ"],                  cc: "FR", flag: "\u{1F1EB}\u{1F1F7}", place: "France",         tunein: "36505", genre: "Hits" },
+  { name: "La Mega",       q: ["La Mega"],              cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       tunein: "86588", genre: "Reggaeton" },
+  { name: "Tropicana",     q: ["Tropicana"],            cc: "CO", flag: "\u{1F1E8}\u{1F1F4}", place: "Colombia",       tunein: "16487", genre: "Salsa and reggaeton" },
+  { name: "Corazón FM",    q: ["Corazon", "Corazón"],   cc: "CL", flag: "\u{1F1E8}\u{1F1F1}", place: "Chile",          tunein: "7102", genre: "Tropical and cumbia" },
+  { name: "Radio Moda",    q: ["Moda"],                 cc: "PE", flag: "\u{1F1F5}\u{1F1EA}", place: "Peru",           tunein: "97140", genre: "Urban and cumbia" },
+  { name: "La 100",        q: ["La 100", "FM 100"],     cc: "AR", flag: "\u{1F1E6}\u{1F1F7}", place: "Buenos Aires",   tunein: "24955", genre: "Latin pop hits" },
+  { name: "La Otra FM",    q: ["La Otra"],              cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        tunein: "176569", genre: "Salsa and tropical" },
+  { name: "Radio Canela",  q: ["Canela"],               cc: "EC", flag: "\u{1F1EA}\u{1F1E8}", place: "Ecuador",        tunein: "140639", genre: "Tropical and reggaeton" },
+  { name: "Jovem Pan",     q: ["Jovem Pan"],            cc: "BR", flag: "\u{1F1E7}\u{1F1F7}", place: "Brazil",         tunein: "122944", genre: "Pop hits" },
+];
+
+const RB_SERVERS = ["https://de1.api.radio-browser.info", "https://de2.api.radio-browser.info",
+                    "https://nl1.api.radio-browser.info", "https://at1.api.radio-browser.info",
+                    "https://all.api.radio-browser.info"];
+
+/* ================== Helpers ================== */
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("scr:" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("scr:" + k, JSON.stringify(v)); } catch (e) {} },
+};
+const NG = STATIONS.length, NW = WORLD.length;
+const wrap = (i, n) => ((i % n) + n) % n;
+const rel = (i, c, n) => { let o = wrap(i - c, n); if (o > n / 2) o -= n; return o; };
+const displayName = (st) => st.name || st.id.replace(/_/g, " ");
+const partUrl = (st, k) => AUDIO_BASE + "/" + st.id + "_p" + (k + 1) + ".mp3";
+const parseT = (s) => { if (typeof s === "number") return s; let t = 0; for (const x of String(s).trim().split(":")) t = t * 60 + (Number(x) || 0); return t; };
+const fmt = (s) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+const totalOf = (st) => st.lengths.reduce((a, b) => a + b, 0);
+const hlCache = new Map();
+function hlItems(st) {
+  if (hlCache.has(st)) return hlCache.get(st);
+  const off = Number(st.offset) || 0;
+  const list = (st.highlights || []).map((h) => Array.isArray(h) ? { t: parseT(h[0]) + off, name: String(h[1] || "") }
+    : { t: parseT(h.t != null ? h.t : h) + off, name: String(h.name || "") })
+    .filter((h) => isFinite(h.t) && h.t >= 0).sort((a, b) => a.t - b.t);
+  hlCache.set(st, list);
+  return list;
+}
+function hlAt(st, p) { let c = null; for (const h of hlItems(st)) if (h.t <= p + 0.5) c = h; return c; }
+
+/* ---------- Clock: everyone must agree on the time ----------
+   The page compares the computer clock with the web server's clock once in a while. */
+let skew = 0;
+const now = () => (Date.now() + skew) / 1000;
+async function syncClock() {
+  try {
+    const t0 = Date.now();
+    const r = await fetch(location.pathname + "?clock=" + t0, { method: "HEAD", cache: "no-store" });
+    const t1 = Date.now();
+    const d = Date.parse(r.headers.get("Date") || "");
+    if (!d) return;
+    const s = d + 500 - (t0 + t1) / 2;          // the server's time only counts whole seconds
+    skew = Math.abs(s) < 1500 ? 0 : s;          // a small difference is the rounding, not a wrong clock
+  } catch (e) {}
+}
+
+/* ================== State from the address ================== */
+let S = null;
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  return {
+    m: h.get("m") === "w" ? "w" : "g",
+    s: wrap(parseInt(h.get("s"), 10) || 0, NG),
+    w: wrap(parseInt(h.get("w"), 10) || 0, NW),
+    o: Number(h.get("o")) || 0,
+    t: Number(h.get("t")) || Math.floor(Date.now() / 1000),
+    p: h.get("p") !== "0",
+  };
+}
+
+/* ================== Wheel ================== */
+const wheel = $("#wheel");
+function makeTiles(n, fill) {
+  return Array.from({ length: n }, (_, i) => {
+    const el = document.createElement("div");
+    el.className = "tile";
+    fill(el, i);
+    el._o = 99;
+    wheel.appendChild(el);
+    return el;
+  });
+}
+const gTiles = makeTiles(NG, (el, i) => {
+  const img = new Image();
+  img.src = ICON_DIR + STATIONS[i].id + ".png";
+  img.onerror = () => { if (img.src.indexOf("/hd/") > -1) img.src = "icons/" + STATIONS[i].id + ".png"; };
+  img.draggable = false;
+  el.appendChild(img);
+});
+const wTiles = makeTiles(NW, (el, i) => {
+  el.innerHTML = '<div class="lg"><span></span><b></b></div>';
+  el.querySelector("span").textContent = WORLD[i].flag || "";
+  el.querySelector("b").textContent = WORLD[i].name;
+});
+function placeTiles(tiles, cur, show) {
+  const n = tiles.length;
+  tiles.forEach((el, i) => {
+    let o = rel(i, cur, n);
+    const vis = show && Math.abs(o) <= 3;
+    if (!vis) o = Math.max(-4, Math.min(4, o));
+    const jump = Math.abs(o - el._o) > 3;               // wrapped around: move it without sliding across
+    el.classList.toggle("flat", jump);
+    const a = Math.min(3, Math.abs(o)), sz = SIZES[a];
+    el.style.left = (CX + o * SLOT) + "px";
+    el.style.width = el.style.height = sz + "px";
+    el.style.opacity = vis ? ALPHA[a] : 0;
+    el.classList.toggle("c", vis && o === 0);
+    el._o = o;
+  });
+}
+
+/* ---------- World Radio logos (official TuneIn logo first) ---------- */
+function wOfficial(ws) {
+  if (ws.logo) return [ws.logo];
+  if (!ws.tunein) return [];
+  const id = ws.tunein;
+  return ["https://cdn-profiles.tunein.com/s" + id + "/images/logog.jpg", "https://cdn-radiotime-logos.tunein.com/s" + id + "g.png",
+          "https://cdn-profiles.tunein.com/s" + id + "/images/logod.jpg", "https://cdn-radiotime-logos.tunein.com/s" + id + "d.png",
+          "https://cdn-profiles.tunein.com/s" + id + "/images/logoq.jpg", "https://cdn-radiotime-logos.tunein.com/s" + id + "q.png"];
+}
+const wLogoDone = [];
+function wLogo(i, urls, done) {
+  urls = (Array.isArray(urls) ? urls : [urls]).filter(Boolean);
+  if (wLogoDone[i] || !urls.length) { if (!wLogoDone[i] && done) done(); return; }
+  const img = new Image();
+  const next = () => wLogo(i, urls.slice(1), done);
+  img.onerror = next;
+  img.onload = () => {
+    if (wLogoDone[i]) return;
+    if (img.naturalWidth < 96) return next();
+    wLogoDone[i] = img.src;
+    img.draggable = false;
+    const lg = wTiles[i].querySelector(".lg");
+    if (lg) lg.replaceWith(img);
+  };
+  img.src = urls[0];
+}
+let wLogosAsked = false;
+function wLoadLogos() {
+  if (wLogosAsked) return;
+  wLogosAsked = true;
+  WORLD.forEach((ws, i) => wLogo(i, wOfficial(ws), () => wResolve(ws).then((r) => wLogo(i, r.logo)).catch(() => {})));
+}
+
+/* ================== Sound ================== */
+const A = new Audio(), B = new Audio(), W = new Audio();
+[A, B, W].forEach((a) => { a.preload = "auto"; a.volume = 1; });
+let cur = A, curKey = "", nxtKey = "";
+let blocked = false;
+function tryPlay(a) {
+  const p = a.play();
+  if (p && p.catch) p.catch((err) => {
+    if (err && err.name === "NotAllowedError") { blocked = true; $("#tap").classList.add("show"); }
+  });
+}
+document.addEventListener("pointerdown", () => {
+  if (!blocked) return;
+  blocked = false; $("#tap").classList.remove("show");
+  if (S && S.p) { if (S.m === "g") { curKey = ""; gSync(); } else wPlay(S.w); }
+});
+
+/* ---------- GTA: the position comes from the clock ---------- */
+function gPos() {
+  const st = STATIONS[S.s], T = totalOf(st);
+  let p = (S.o + now() - S.t) % T;
+  return p < 0 ? p + T : p;
+}
+function partAt(st, p) {
+  let a = 0;
+  for (let k = 0; k < st.lengths.length; k++) { if (p < a + st.lengths[k]) return [k, p - a]; a += st.lengths[k]; }
+  return [0, 0];
+}
+let gRetry = 0;
+function gSync() {
+  if (!S || S.m !== "g" || !S.p || blocked) return;
+  const st = STATIONS[S.s];
+  const [k, off] = partAt(st, gPos());
+  const key = st.id + "#" + k;
+  if (curKey !== key) {
+    const other = cur === A ? B : A;
+    const use = (nxtKey === key) ? other : cur;           // the next part may already be waiting
+    if (use !== cur) { cur.pause(); }
+    cur = use; curKey = key; nxtKey = "";
+    const url = partUrl(st, k);
+    if (cur.src !== url) { cur.src = url; }
+    setBusy(true);
+    const go = () => { const [, o2] = partAt(st, gPos()); try { cur.currentTime = o2; } catch (e) {} tryPlay(cur); };
+    if (cur.readyState >= 1) go(); else cur.addEventListener("loadedmetadata", go, { once: true });
+    return;
+  }
+  // Same part: fix the position if it drifted more than 1.5 seconds.
+  if (!cur.paused && cur.readyState >= 3 && Math.abs(cur.currentTime - off) > 1.5) cur.currentTime = off;
+  if (cur.paused && cur.readyState >= 1 && !blocked) { try { cur.currentTime = off; } catch (e) {} tryPlay(cur); }
+  // Load the next part 25 seconds before this one ends, so the change is instant.
+  if (st.lengths[k] - off < 25) {
+    const k2 = (k + 1) % st.lengths.length, key2 = st.id + "#" + k2;
+    if (nxtKey !== key2) {
+      const other = cur === A ? B : A;
+      other.src = partUrl(st, k2); other.load(); nxtKey = key2;
+    }
+  }
+}
+function gStop() { [A, B].forEach((a) => { a.pause(); a.removeAttribute("src"); try { a.load(); } catch (e) {} }); curKey = nxtKey = ""; }
+[A, B].forEach((a) => {
+  a.addEventListener("ended", () => { if (a === cur) { curKey = ""; gSync(); } });
+  a.addEventListener("playing", () => { if (a === cur) setBusy(false); });
+  a.addEventListener("waiting", () => { if (a === cur) setBusy(true); });
+  a.addEventListener("error", () => {
+    if (a !== cur || !a.getAttribute("src")) return;
+    clearTimeout(gRetry);
+    gRetry = setTimeout(() => { curKey = ""; gSync(); }, 4000);   // try again: the screen never gives up
+  });
+});
+
+/* ---------- World Radio: find a working stream ---------- */
+async function wResolve(ws) {
+  const key = "world:" + ws.name;
+  const c = store.get(key, null);
+  if (c && c.url && Date.now() - c.at < 2 * 86400000) return c;
+  if (c && !c.url && Date.now() - c.at < 10 * 60000) return c;
+  if (ws.stream) return { url: ws.stream, alts: [], logo: ws.logo || "", at: Date.now() };
+  const names = (ws.uuid ? ["#uuid"] : []).concat(Array.isArray(ws.q) ? ws.q : [ws.q]);
+  for (const name of names) {
+    for (const srv of RB_SERVERS) {
+      let list;
+      try {
+        const u = name === "#uuid" ? srv + "/json/stations/byuuid/" + encodeURIComponent(ws.uuid)
+          : srv + "/json/stations/search?name=" + encodeURIComponent(name) + (ws.cc ? "&countrycode=" + ws.cc : "") +
+            "&hidebroken=true&order=votes&reverse=true&limit=20";
+        const r = await fetch(u, { cache: "no-store" });
+        if (!r.ok) continue;
+        list = await r.json();
+      } catch (e) { continue; }
+      if (ws.codec) list = list.filter((s) => String(s.codec || "").toUpperCase() === ws.codec);
+      let ok = list.filter((s) => /^https:/i.test(s.url_resolved || "") && s.lastcheckok !== 0);
+      if (!ok.length) ok = list.filter((s) => /^http:/i.test(s.url_resolved || "") && s.lastcheckok !== 0)
+        .map((s) => Object.assign({}, s, { url_resolved: s.url_resolved.replace(/^http:/i, "https:") }));
+      ok.sort((a, b) => ((a.hls ? 1 : 0) - (b.hls ? 1 : 0)) || (b.votes - a.votes));
+      const best = ok[0];
+      if (best) {
+        const alts = ok.slice(1).map((x) => x.url_resolved).filter((u, j, a) => u !== best.url_resolved && a.indexOf(u) === j).slice(0, 3);
+        const res = { url: best.url_resolved, alts: alts, logo: /^https:/i.test(best.favicon || "") ? best.favicon : "", at: Date.now() };
+        store.set(key, res);
+        return res;
+      }
+      break;
+    }
+  }
+  const miss = { url: "", at: Date.now() };
+  store.set(key, miss);
+  return miss;
+}
+let wToken = 0, wStall = 0, wNext = null, wAgain = 0;
+async function wPlay(i) {
+  const token = ++wToken;
+  clearTimeout(wStall); clearTimeout(wAgain); wNpReset();
+  setBusy(true);
+  const ws = WORLD[i];
+  let r;
+  try { r = await wResolve(ws); } catch (e) { r = { url: "" }; }
+  if (token !== wToken) return;
+  if (!r.url) { wFail(token, ws); return; }
+  wTry(token, ws, [r.url].concat(r.alts || []), 0);
+}
+function wTry(token, ws, urls, k) {
+  clearTimeout(wStall);
+  if (token !== wToken) return;
+  if (k >= urls.length) { store.set("world:" + ws.name, null); wFail(token, ws); return; }
+  let done = false;
+  const next = () => { if (done || token !== wToken) return; done = true; wTry(token, ws, urls, k + 1); };
+  wNext = next;
+  W.src = urls[k];
+  wStall = setTimeout(next, 12000);
+  const p = W.play();
+  if (p && p.catch) p.catch((err) => {
+    if (token !== wToken || done) return;
+    if (err && err.name === "NotAllowedError") { done = true; clearTimeout(wStall); blocked = true; $("#tap").classList.add("show"); return; }
+    if (err && err.name === "AbortError") return;
+    next();
+  });
+}
+// No link works right now: say so, and try again in a minute (the screen keeps going on its own).
+function wFail(token, ws) {
+  if (token !== wToken) return;
+  setBusy(false);
+  setSong(ws.name + " is off the air right now. Trying again soon...", true);
+  wAgain = setTimeout(() => { if (S && S.m === "w" && S.p && token === wToken) wPlay(S.w); }, 60000);
+}
+function wStop() {
+  wToken++; clearTimeout(wStall); clearTimeout(wAgain); wNext = null; wNpReset();
+  W.pause(); W.removeAttribute("src"); try { W.load(); } catch (e) {}
+}
+W.addEventListener("playing", () => { clearTimeout(wStall); setBusy(false); wNpStart(); });
+W.addEventListener("waiting", () => setBusy(true));
+W.addEventListener("error", () => { if (W.getAttribute("src") && wNext) wNext(); });
+// The stream dropped (it happens with live radio): connect again.
+W.addEventListener("ended", () => { if (S && S.m === "w" && S.p) { const t = wToken; setTimeout(() => { if (t === wToken) wPlay(S.w); }, 3000); } });
+W.addEventListener("stalled", () => {
+  const t = wToken;
+  setTimeout(() => { if (t === wToken && S && S.m === "w" && S.p && W.readyState < 3) wPlay(S.w); }, 20000);
+});
+
+/* ---------- World Radio: song now playing ---------- */
+let wSong = "", wSongFor = -1, wNpTimer = 0, wNpToken = 0;
+const wNpNoIcy = {}, wNpNoTi = {};
+function wCleanSong(t, ws) {
+  t = String(t || "").replace(/\s+/g, " ").trim();
+  if (t.length < 3 || /^\d+$/.test(t)) return "";
+  const low = t.toLowerCase(), nm = ws.name.toLowerCase();
+  if (low === nm) return "";
+  if (/^(advert|commercial|spot|ad ?break|publicidad|unknown|untitled|live|en vivo|ao vivo)\b/.test(low)) return "";
+  if (/\.(mp3|m4a|aac|ogg)$/.test(low) || /^https?:/.test(low)) return "";
+  if (low.indexOf(nm) === 0 && t.indexOf(" - ") < 0) return "";
+  return t;
+}
+function wDecode(bytes) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch (e) { return new TextDecoder("latin1").decode(bytes); }
+}
+async function wIcyTitle(url, signal) {
+  const r = await fetch(url, { headers: { "Icy-MetaData": "1" }, signal: signal, cache: "no-store" });
+  const mi = parseInt(r.headers.get("icy-metaint") || "0", 10);
+  if (!r.ok || !mi || !r.body) throw new Error("no icy");
+  const rd = r.body.getReader();
+  let buf = new Uint8Array(0);
+  const need = async (n) => {
+    while (buf.length < n) {
+      const c = await rd.read();
+      if (c.done) throw new Error("ended");
+      const nb = new Uint8Array(buf.length + c.value.length); nb.set(buf); nb.set(c.value, buf.length); buf = nb;
+    }
+  };
+  try {
+    await need(mi + 1);
+    const len = buf[mi] * 16;
+    if (!len) return "";
+    await need(mi + 1 + len);
+    const m = /StreamTitle='(.*?)';/.exec(wDecode(buf.slice(mi + 1, mi + 1 + len)));
+    return m ? m[1] : "";
+  } finally { try { rd.cancel(); } catch (e) {} }
+}
+async function wTuneInTitle(ws, signal) {
+  const r = await fetch("https://feed.tunein.com/profiles/s" + ws.tunein + "/nowPlaying", { signal: signal, cache: "no-store" });
+  if (!r.ok) throw new Error("tunein " + r.status);
+  const j = await r.json();
+  const s = j.Secondary || {};
+  if (s.Title) return s.Subtitle ? s.Title + " - " + s.Subtitle : s.Title;
+  const h = (j.Header && j.Header.Subtitle) || "";
+  return h.indexOf(" - ") > 0 ? h : "";
+}
+async function withTimeout(fn, ms) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), ms);
+  try { return await fn(ctl.signal); } finally { clearTimeout(to); ctl.abort(); }
+}
+function wNpStart() { if (wSongFor !== S.w) { clearTimeout(wNpTimer); wNpTimer = setTimeout(wNpPoll, 1500); } }
+async function wNpPoll() {
+  clearTimeout(wNpTimer);
+  if (!S || S.m !== "w" || W.paused) return;
+  const i = S.w, ws = WORLD[i], token = ++wNpToken, url = W.getAttribute("src");
+  let t = "";
+  if (url && !wNpNoIcy[ws.name]) {
+    try { t = await withTimeout((sig) => wIcyTitle(url, sig), 10000); }
+    catch (e) { if (e.name !== "AbortError") wNpNoIcy[ws.name] = 1; }
+  }
+  if (!wCleanSong(t, ws) && ws.tunein && !wNpNoTi[ws.name]) {
+    try { t = await withTimeout((sig) => wTuneInTitle(ws, sig), 8000); }
+    catch (e) { if (e.name !== "AbortError") wNpNoTi[ws.name] = 1; }
+  }
+  if (token !== wNpToken || !S || S.m !== "w" || S.w !== i) return;
+  wSong = wCleanSong(t, ws); wSongFor = i;
+  renderMeta();
+  if (!(wNpNoIcy[ws.name] && (wNpNoTi[ws.name] || !ws.tunein))) wNpTimer = setTimeout(wNpPoll, 45000);
+}
+function wNpReset() { clearTimeout(wNpTimer); wNpToken++; wSong = ""; wSongFor = -1; }
+
+/* ================== Drawing ================== */
+const ICON_PLAY = '<path d="M8 5v14l11-7z"/>', ICON_PAUSE = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+function setBusy(b) { $("#bPlay").classList.toggle("busy", !!b && S && S.p); }
+function setSong(text, dim) {
+  const el = $("#song");
+  if (el.textContent !== text) el.textContent = text;
+  el.classList.toggle("dim", !!dim);
+}
+function renderMeta() {
+  if (!S) return;
+  if (S.m === "g") {
+    const st = STATIONS[S.s];
+    $("#name").textContent = displayName(st);
+    if (!S.p) { setSong("Radio off", true); return; }
+    const h = hlAt(st, gPos());
+    setSong(h && h.name ? "\u266A " + h.name : "", false);
+  } else {
+    const ws = WORLD[S.w];
+    $("#name").textContent = ws.name;
+    if (!S.p) { setSong("Radio off", true); return; }
+    if (wSongFor === S.w && wSong) setSong("\u266A " + wSong, false);
+    else if ($("#song").textContent.indexOf("off the air") < 0 || wSongFor !== S.w)
+      setSong((ws.flag ? ws.flag + "  " : "") + ws.place + "  \u00B7  " + ws.genre, true);
+  }
+}
+function renderAll() {
+  const g = S.m === "g";
+  $("#bG").classList.toggle("on", g);
+  $("#bW").classList.toggle("on", !g);
+  $("#onair").classList.toggle("hide", g || !S.p);
+  $("#seekWrap").classList.toggle("hide", !g);
+  placeTiles(gTiles, S.s, g);
+  placeTiles(wTiles, S.w, !g);
+  $("#playIcon").innerHTML = S.p ? ICON_PAUSE : ICON_PLAY;
+  renderMeta();
+  tick();
+}
+function tick() {
+  if (!S) return;
+  const d = new Date(Date.now() + skew);
+  try { $("#clock").textContent = d.toLocaleTimeString("en-GB", { timeZone: "America/Los_Angeles", hour: "2-digit", minute: "2-digit", hour12: false }); }
+  catch (e) { $("#clock").textContent = d.toTimeString().slice(0, 5); }
+  if (S.m === "g") {
+    const st = STATIONS[S.s], T = totalOf(st), p = gPos();
+    $("#tl").textContent = fmt(p);
+    $("#tr").textContent = "-" + fmt(T - p);
+    const f = (p / T * 100).toFixed(3) + "%";
+    $("#fill").style.width = f; $("#knob").style.left = f;
+    renderMeta();
+  }
+}
+
+/* ================== Apply a new state ================== */
+function apply(n) {
+  const old = S;
+  S = n;
+  const modeChanged = !old || old.m !== n.m || old.p !== n.p;
+  if (n.m === "g") {
+    if (modeChanged || old.s !== n.s || old.o !== n.o || old.t !== n.t) {
+      wStop();
+      if (!n.p) gStop();
+      else { if (old && (old.s !== n.s || old.m !== "g")) gStop(); curKey = ""; gSync(); }
+    }
+  } else {
+    if (modeChanged || old.w !== n.w) {
+      gStop(); wStop();
+      if (n.p) { wLoadLogos(); wPlay(n.w); }
+    }
+    wLoadLogos();
+  }
+  renderAll();
+}
+
+/* ================== Fit the page to the screen ================== */
+function fit() {
+  const s = Math.min(innerWidth / 2540, innerHeight / 500);
+  const st = $("#stage");
+  st.style.transform = "scale(" + s + ")";
+  st.style.left = ((innerWidth - 2540 * s) / 2) + "px";
+  st.style.top = ((innerHeight - 500 * s) / 2) + "px";
+}
+addEventListener("resize", fit);
+fit();
+
+addEventListener("hashchange", () => apply(readHash()));
+apply(readHash());
+syncClock().then(() => { if (S.m === "g") { gSync(); tick(); } });
+setInterval(syncClock, 30 * 60000);
+setInterval(tick, 1000);
+setInterval(gSync, 5000);
+</script>
+</body>
+</html>
