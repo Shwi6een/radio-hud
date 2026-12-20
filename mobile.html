@@ -90,7 +90,7 @@
   #hlName.empty { visibility: hidden; }
 
   /* Station arrows */
-  #nav { display: flex; justify-content: space-between; align-items: center; margin: 2px 0 10px; }
+  #nav { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 2px; }
   .arrow {
     width: 46px; height: 46px; border-radius: 50%;
     border: 1.5px solid rgba(255,255,255,0.4);
@@ -287,16 +287,6 @@
       <div class="hl" id="hlNext" role="button" aria-label="Next highlight"><svg viewBox="0 0 24 24" fill="#fff"><rect x="16.7" y="5" width="2.8" height="14" rx="1"/><path d="M4.5 5.9v12.2a.8.8 0 0 0 1.25.66l8.6-6.1a.8.8 0 0 0 0-1.32l-8.6-6.1a.8.8 0 0 0-1.25.66z"/></svg></div>
     </div>
 
-    <div id="nav">
-      <div class="arrow" id="prev" role="button" aria-label="Previous station">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg>
-      </div>
-      <div id="dots"></div>
-      <div class="arrow" id="next" role="button" aria-label="Next station">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg>
-      </div>
-    </div>
-
     <div id="track">
       <div id="onair"><span class="ldot"></span>ON AIR</div>
       <div class="rail"></div>
@@ -313,6 +303,16 @@
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg>
       <div id="vol"><div class="rail"></div><div class="fill" id="volFill"></div><div class="thumb" id="volThumb"></div></div>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none"/><path d="M16 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18.5 7a7 7 0 0 1 0 10"/></svg>
+    </div>
+
+    <div id="nav">
+      <div class="arrow" id="prev" role="button" aria-label="Previous station">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 5 8 12 15 19"/></svg>
+      </div>
+      <div id="dots"></div>
+      <div class="arrow" id="next" role="button" aria-label="Next station">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 5 16 12 9 19"/></svg>
+      </div>
     </div>
   </div>
 </div>
