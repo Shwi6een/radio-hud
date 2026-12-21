@@ -79,6 +79,8 @@
   #volBar { position: absolute; left: 50px; right: 0; top: 16px; height: 8px; background: #555; border-radius: 4px; }
   #volFill { position: absolute; left: 0; top: 0; bottom: 0; background: #fff; border-radius: 4px; }
   #volKnob { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); }
+  .mode, .arr, .tile, .cb, #seek, #vol { cursor: pointer; }
+  #seek::before { content: ""; position: absolute; left: 0; right: 0; top: -20px; bottom: -20px; }
   #tap { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72);
     color: #fff; font: bold 52px Arial, sans-serif; letter-spacing: 2px; }
   #tap.show { display: flex; }
@@ -569,6 +571,7 @@ function placeTiles(tiles, cur, show) {
     el.style.left = (CX + o * SLOT) + "px";
     el.style.width = el.style.height = sz + "px";
     el.style.opacity = vis ? ALPHA[a] : 0;
+    el.style.pointerEvents = vis ? "auto" : "none";   // hidden icons must not catch clicks
     el.classList.toggle("c", vis && o === 0);
     el._o = o;
   });
@@ -928,7 +931,67 @@ function fit() {
 addEventListener("resize", fit);
 fit();
 
-addEventListener("hashchange", () => apply(readHash()));
+/* ================== Owner control ==================
+   Only the owner can click the page (the script sets that). A click changes this page at once,
+   then the page tells the screen's script, and the script sends the change to everyone. */
+let seq = 0;
+const hp = (k) => new URLSearchParams(location.hash.slice(1)).get(k);
+const nowT = () => Math.floor(now());
+function send(n) {
+  seq = Math.max(seq, Number(hp("n")) || 0) + 1;
+  apply(n);
+  const cb = hp("cb"), key = hp("k");
+  if (!cb || !key) return;
+  const body = "k=" + encodeURIComponent(key) + "&n=" + seq + "&m=" + n.m + "&s=" + n.s + "&w=" + n.w +
+    "&o=" + Math.round(n.o) + "&t=" + n.t + "&p=" + (n.p ? 1 : 0) + "&vol=" + n.vol;
+  try { fetch(cb, { method: "POST", mode: "no-cors", body: body, keepalive: true }); } catch (e) {}
+}
+function change(f) { const n = Object.assign({}, S); f(n); send(n); }
+function stepSt(d) {
+  change((n) => { if (n.m === "g") { n.s = wrap(n.s + d, NG); n.o = 0; n.t = nowT(); } else n.w = wrap(n.w + d, NW); n.p = true; });
+}
+function songJump(d) {
+  const h = hlItems(STATIONS[S.s]).map((x) => x.t);
+  if (!h.length) return;
+  const p = gPos(); let ci = -1;
+  h.forEach((v, i) => { if (v <= p) ci = i; });
+  let target;
+  if (d > 0) target = ci + 1 < h.length ? h[ci + 1] : h[0];
+  else if (ci < 0) target = h[h.length - 1];
+  else if (p - h[ci] > 5) target = h[ci];
+  else target = ci > 0 ? h[ci - 1] : h[h.length - 1];
+  change((n) => { n.o = target; n.t = nowT(); n.p = true; });
+}
+const fracX = (el, e) => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+$("#bG").addEventListener("click", () => { if (S.m !== "g" || !S.p) change((n) => { n.m = "g"; n.p = true; }); });
+$("#bW").addEventListener("click", () => { if (S.m !== "w" || !S.p) change((n) => { n.m = "w"; n.p = true; }); });
+document.querySelectorAll(".arr").forEach((a, i) => a.addEventListener("click", () => stepSt(i ? 1 : -1)));
+gTiles.forEach((el, i) => el.addEventListener("click", () => {
+  if (S.m === "g" && i !== S.s && Math.abs(el._o) <= 3) change((n) => { n.s = i; n.o = 0; n.t = nowT(); n.p = true; });
+}));
+wTiles.forEach((el, i) => el.addEventListener("click", () => {
+  if (S.m === "w" && i !== S.w && Math.abs(el._o) <= 3) change((n) => { n.w = i; n.p = true; });
+}));
+$("#bPrev").addEventListener("click", () => (S.m === "g" ? songJump(-1) : stepSt(-1)));
+$("#bNext").addEventListener("click", () => (S.m === "g" ? songJump(1) : stepSt(1)));
+$("#bPlay").addEventListener("click", () => change((n) => { n.p = !n.p; }));
+$("#seek").addEventListener("click", (e) => {
+  if (S.m !== "g") return;
+  const f = Math.min(0.999, fracX($("#seek"), e));
+  change((n) => { n.o = f * totalOf(STATIONS[n.s]); n.t = nowT(); n.p = true; });
+});
+$("#vol").addEventListener("click", (e) => {
+  const v = Math.round(fracX($("#volBar"), e) * 20) * 5;
+  change((n) => { n.vol = v; });
+});
+
+// The script's address change: ignore one that is older than this page's own last click.
+addEventListener("hashchange", () => {
+  const n = Number(hp("n")) || 0;
+  if (n && n < seq) return;
+  seq = Math.max(seq, n);
+  apply(readHash());
+});
 apply(readHash());
 syncClock().then(() => { if (S.m === "g") { gSync(); tick(); } });
 setInterval(syncClock, 30 * 60000);
