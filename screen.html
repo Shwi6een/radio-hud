@@ -11,6 +11,8 @@
     s = GTA station, w = World station (numbers in list order)
     o = GTA position in seconds at time t (unix seconds)
     p = 1 playing, 0 off
+    cb = where the page reports a change, n = number of the change, ok = answer to one page about its code
+  Nobody hears anything until they click the page themselves.
   Everyone who looks at the screen loads the same address, so everyone hears the same thing.
   The GTA position is worked out from the clock, so all listeners stay on the same second.
 -->
@@ -81,9 +83,37 @@
   #volKnob { position: absolute; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); }
   .mode, .arr, .tile, .cb, #seek, #vol { cursor: pointer; }
   #seek::before { content: ""; position: absolute; left: 0; right: 0; top: -20px; bottom: -20px; }
-  #tap { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72);
+  #tap, #wait { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72);
     color: #fff; font: bold 52px Arial, sans-serif; letter-spacing: 2px; }
-  #tap.show { display: flex; }
+  #tap.show, #wait.show { display: flex; }
+  #stop, #ctl { position: absolute; left: 50px; width: 300px; height: 52px; display: flex; align-items: center; justify-content: center; gap: 12px;
+    border-radius: 12px; border: 2px solid #444; color: #ccc; font: bold 24px Arial, sans-serif; letter-spacing: 1px; cursor: pointer; }
+  #stop { top: 340px; } #ctl { top: 406px; color: #888; }
+  #stop i { width: 18px; height: 18px; background: var(--acc); display: block; }
+  #ctl.on { color: #2fe06a; border-color: #1c6b38; }
+  #stage.guest .arr, #stage.guest .cb, #stage.guest #seek { cursor: default; }
+  #stage.guest #bPrev, #stage.guest #bNext, #stage.guest .arr { opacity: .35; }
+  #gate { position: absolute; inset: 0; display: none; background: radial-gradient(ellipse at 50% 45%, #17171b, #050506 68%); cursor: pointer; }
+  #gate.show { display: block; }
+  #gate h1 { position: absolute; left: 0; right: 0; top: 74px; text-align: center; color: #fff; font: 900 104px Arial, sans-serif; letter-spacing: 26px; text-indent: 26px; }
+  #gate p { position: absolute; left: 0; right: 0; top: 214px; text-align: center; color: #8d8d93; font: 30px Arial, sans-serif; }
+  #gate p b { color: #f5b82e; }
+  #gate .go { position: absolute; left: 50%; top: 292px; transform: translateX(-50%); height: 104px; padding: 0 62px; border-radius: 54px; border: 4px solid var(--acc);
+    display: flex; align-items: center; gap: 30px; color: #fff; font: bold 44px Arial, sans-serif; white-space: nowrap; background: rgba(250,134,51,.14); }
+  #gate .go svg { width: 44px; height: 44px; fill: var(--acc); }
+  #gate .go span { color: #cfcfd4; font-size: 40px; }
+  #gate small { position: absolute; left: 0; right: 0; top: 424px; text-align: center; color: #6d6d73; font: 24px Arial, sans-serif; }
+  #gate u { position: absolute; background: var(--acc); border-radius: 4px; }
+  #pad { position: absolute; inset: 0; display: none; background: rgba(5,5,6,.95); }
+  #pad.show { display: block; }
+  #pad .q { position: absolute; left: 180px; top: 80px; width: 820px; color: #fff; font: bold 46px Arial, sans-serif; line-height: 1.25; }
+  #pad .q small { display: block; margin-top: 18px; color: #9a9aa0; font: 28px Arial, sans-serif; line-height: 1.4; }
+  #code { position: absolute; left: 180px; top: 340px; color: var(--acc); font: bold 76px "Courier New", monospace; letter-spacing: 20px; }
+  #code.bad { color: #ff5148; }
+  #keys { position: absolute; left: 1120px; top: 62px; width: 1240px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; }
+  #keys div { height: 176px; border: 3px solid #55555c; border-radius: 16px; color: #fff; font: bold 68px Arial, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; background: #131317; }
+  #keys div.w { font-size: 34px; color: #bbb; }
+  #wait { background: #060607; }
 </style>
 </head>
 <body>
@@ -119,6 +149,15 @@
   </div>
 
   <div id="tap">CLICK TO LISTEN</div>
+  <div class="nt" id="stop"><i></i>STOP FOR ME</div>
+  <div class="nt" id="ctl">CONTROL</div>
+  <div id="gate"><u style="left:470px;top:70px;width:8px;height:190px"></u><u style="right:470px;top:240px;width:8px;height:190px"></u>
+    <h1>SHWI RADIO</h1><p id="gNow"></p>
+    <div class="go"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>CLICK TO LISTEN<span dir="rtl">اضغط للاستماع</span></div>
+    <small>It plays only for you</small></div>
+  <div id="pad"><div class="q">Enter your code<small>Touch the metal frame around the screen to get it. This screen remembers it, so you need it once.</small></div>
+    <div id="code">------</div><div id="keys"></div></div>
+  <div id="wait">SHWI RADIO</div>
 </div>
 
 <script>
@@ -524,6 +563,7 @@ async function syncClock() {
 let S = null;
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get("m")) return null;                 // no news from the screen's script: never start a station by itself
   return {
     m: h.get("m") === "w" ? "w" : "g",
     s: wrap(parseInt(h.get("s"), 10) || 0, NG),
@@ -531,7 +571,6 @@ function readHash() {
     o: Number(h.get("o")) || 0,
     t: Number(h.get("t")) || Math.floor(Date.now() / 1000),
     p: h.get("p") !== "0",
-    vol: h.get("vol") == null ? 100 : Math.max(0, Math.min(100, Number(h.get("vol")) || 0)),
   };
 }
 
@@ -900,10 +939,11 @@ function setVol(v) {
   $("#volFill").style.width = v + "%";
   $("#volKnob").style.left = v + "%";
 }
+/* Everybody has their own volume; the browser keeps it. */
+let myVol = Math.max(0, Math.min(100, Number(store.get("vol", 40)) || 0));
 function apply(n) {
   const old = S;
   S = n;
-  setVol(n.vol);
   const modeChanged = !old || old.m !== n.m || old.p !== n.p;
   if (n.m === "g") {
     if (modeChanged || old.s !== n.s || old.o !== n.o || old.t !== n.t) {
@@ -931,22 +971,33 @@ function fit() {
 addEventListener("resize", fit);
 fit();
 
-/* ================== Owner control ==================
-   Only the owner can click the page (the script sets that). A click changes this page at once,
-   then the page tells the screen's script, and the script sends the change to everyone. */
-let seq = 0;
+/* ================== Control ==================
+   Changing the radio needs a personal code. The screen's script gives it to the owner (and to people the owner added)
+   when they touch the frame. A change shows here at once, then the script checks the code and sends it to everyone. */
+let seq = 0, ackTimer = 0;
 const hp = (k) => new URLSearchParams(location.hash.slice(1)).get(k);
 const nowT = () => Math.floor(now());
 function send(n) {
-  seq = Math.max(seq, Number(hp("n")) || 0) + 1;
+  const cb = hp("cb"), key = myCode;
+  if (!cb || !key) return;                      // nobody to tell: change nothing, or this screen would differ from the others
+  seq = Math.max(seq + 1, (Number(hp("n")) || 0) + 1, nowT());
   apply(n);
-  const cb = hp("cb"), key = hp("k");
-  if (!cb || !key) return;
+  clearTimeout(ackTimer);
+  ackTimer = setTimeout(noAnswer, 8000);
   const body = "k=" + encodeURIComponent(key) + "&n=" + seq + "&m=" + n.m + "&s=" + n.s + "&w=" + n.w +
-    "&o=" + Math.round(n.o) + "&t=" + n.t + "&p=" + (n.p ? 1 : 0) + "&vol=" + n.vol;
-  try { fetch(cb, { method: "POST", mode: "no-cors", body: body, keepalive: true }); } catch (e) {}
+    "&o=" + Math.round(n.o) + "&t=" + n.t + "&p=" + (n.p ? 1 : 0);
+  try { fetch(cb, { method: "POST", mode: "no-cors", body: body, keepalive: true }).catch(() => {}); } catch (e) {}
 }
-function change(f) { const n = Object.assign({}, S); f(n); send(n); }
+// The script never answered, so the others did not get this change: go back to what everyone hears.
+function noAnswer() {
+  seq = 0;
+  const h = readHash();
+  if (h) apply(h);
+  const el = $("#sync"), was = el.innerHTML;
+  el.textContent = "no answer: check your code";
+  setTimeout(() => { el.innerHTML = was; }, 10000);
+}
+function change(f) { if (!S) return; if (!myCode) { hint(); return; } const n = Object.assign({}, S); f(n); send(n); }
 function stepSt(d) {
   change((n) => { if (n.m === "g") { n.s = wrap(n.s + d, NG); n.o = 0; n.t = nowT(); } else n.w = wrap(n.w + d, NW); n.p = true; });
 }
@@ -981,8 +1032,8 @@ $("#seek").addEventListener("click", (e) => {
   change((n) => { n.o = f * totalOf(STATIONS[n.s]); n.t = nowT(); n.p = true; });
 });
 $("#vol").addEventListener("click", (e) => {
-  const v = Math.round(fracX($("#volBar"), e) * 20) * 5;
-  change((n) => { n.vol = v; });
+  myVol = Math.round(fracX($("#volBar"), e) * 20) * 5;
+  store.set("vol", myVol); setVol(myVol);
 });
 
 // The script's address change: ignore one that is older than this page's own last click.
@@ -990,10 +1041,62 @@ addEventListener("hashchange", () => {
   const n = Number(hp("n")) || 0;
   if (n && n < seq) return;
   seq = Math.max(seq, n);
-  apply(readHash());
+  clearTimeout(ackTimer);
+  start();
 });
-apply(readHash());
-syncClock().then(() => { if (S.m === "g") { gSync(); tick(); } });
+function start() {
+  const h = readHash();
+  $("#wait").classList.toggle("show", !h && !S);
+  if (!h) return;
+  if (waitOk && hp("ok") === waitOk) codeRight();
+  if (listening) { apply(h); return; }
+  $("#gate").classList.add("show");                 // silent until this person clicks
+  $("#gNow").innerHTML = "";
+  if (h.p) { $("#gNow").append("Now playing: "); const b = document.createElement("b"); b.textContent = h.m === "g" ? displayName(STATIONS[h.s]) : WORLD[h.w].name; $("#gNow").append(b); }
+  else $("#gNow").textContent = "The radio is off right now";
+}
+
+/* ---------- Listening is each person's own choice ---------- */
+let listening = false;
+$("#gate").addEventListener("click", () => { listening = true; $("#gate").classList.remove("show"); setVol(myVol); start(); });
+$("#stop").addEventListener("click", () => {
+  listening = false; blocked = false; $("#tap").classList.remove("show");
+  clearTimeout(ackTimer); gStop(); wStop(); S = null; seq = 0; start();
+});
+
+/* ---------- The code ---------- */
+let myCode = String(store.get("code", "") || ""), typed = "", tryCode = "", waitOk = "", padTimer = 0;
+function look() { $("#ctl").classList.toggle("on", !!myCode); $("#ctl").textContent = myCode ? "CONTROL ON" : "CONTROL"; $("#stage").classList.toggle("guest", !myCode); }
+let hintTimer = 0;
+function hint() { const c = $("#ctl"); c.textContent = "CODE NEEDED"; c.style.color = "#f5b82e"; clearTimeout(hintTimer); hintTimer = setTimeout(() => { c.style.color = ""; look(); }, 2500); }
+function draw() { $("#code").classList.remove("bad"); $("#code").textContent = (typed + "------").slice(0, 6); }
+function closePad() { $("#pad").classList.remove("show"); typed = ""; waitOk = ""; clearTimeout(padTimer); }
+function codeRight() { myCode = tryCode; store.set("code", myCode); closePad(); look(); }
+function codeWrong(t) { waitOk = ""; typed = ""; $("#code").classList.add("bad"); $("#code").textContent = t; }
+function press(k) {
+  if (k === "CLOSE") { closePad(); return; }
+  if (waitOk) return;
+  if (k === "CLEAR") typed = ""; else if (typed.length < 6) typed += k;
+  draw();
+  if (typed.length < 6) return;
+  const cb = hp("cb");
+  if (!cb) { codeWrong("NOT READY"); return; }
+  tryCode = typed; waitOk = "q" + Math.random().toString(36).slice(2, 10);
+  $("#code").textContent = "......";
+  fetch(cb, { method: "POST", mode: "no-cors", body: "k=" + tryCode + "&q=" + waitOk }).catch(() => {});
+  padTimer = setTimeout(() => codeWrong("WRONG"), 7000);
+}
+["1", "2", "3", "4", "5", "CLEAR", "6", "7", "8", "9", "0", "CLOSE"].forEach((k) => {
+  const d = document.createElement("div"); d.textContent = k; if (k.length > 1) d.className = "w"; d.addEventListener("click", () => press(k)); $("#keys").append(d);
+});
+$("#ctl").addEventListener("click", () => {
+  if (myCode && !$("#ctl").dataset.sure) { $("#ctl").dataset.sure = "1"; $("#ctl").textContent = "TURN OFF?"; setTimeout(() => { delete $("#ctl").dataset.sure; look(); }, 3000); return; }
+  if (myCode) { delete $("#ctl").dataset.sure; myCode = ""; store.set("code", ""); look(); return; }
+  typed = ""; draw(); $("#pad").classList.add("show");
+});
+look();
+start();
+syncClock().then(() => { if (S && S.m === "g") { gSync(); tick(); } });
 setInterval(syncClock, 30 * 60000);
 setInterval(tick, 1000);
 setInterval(gSync, 5000);
