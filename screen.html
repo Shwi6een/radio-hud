@@ -974,28 +974,44 @@ fit();
 /* ================== Control ==================
    Changing the radio needs a personal code. The screen's script gives it to the owner (and to people the owner added)
    when they touch the frame. A change shows here at once, then the script checks the code and sends it to everyone. */
-let seq = 0, ackTimer = 0;
+let seq = 0, sendTimer = 0, askTimer = 0, syncText = null;
+// The change this person made last, until the screen's script confirms it: { n, h, at }. The confirmation can take long
+// (busy region, minimized viewer), so nothing older may undo it, and it even survives a reload of the page.
+let mine = store.get("mine", null);
+if (mine && !(Date.now() - mine.at < 120000 && mine.at <= Date.now())) mine = null;
 const hp = (k) => new URLSearchParams(location.hash.slice(1)).get(k);
 const nowT = () => Math.floor(now());
 function send(n) {
   const cb = hp("cb"), key = myCode;
   if (!cb || !key) return;                      // nobody to tell: change nothing, or this screen would differ from the others
   seq = Math.max(seq + 1, (Number(hp("n")) || 0) + 1, nowT());
-  apply(n);
-  clearTimeout(ackTimer);
-  ackTimer = setTimeout(noAnswer, 8000);
-  const body = "k=" + encodeURIComponent(key) + "&n=" + seq + "&m=" + n.m + "&s=" + n.s + "&w=" + n.w +
-    "&o=" + Math.round(n.o) + "&t=" + n.t + "&p=" + (n.p ? 1 : 0);
-  try { fetch(cb, { method: "POST", mode: "no-cors", body: body, keepalive: true }).catch(() => {}); } catch (e) {}
+  mine = { n: seq, h: n, at: Date.now() }; store.set("mine", mine);
+  apply(n); note("");
+  clearTimeout(sendTimer); clearTimeout(askTimer);
+  sendTimer = setTimeout(() => post(0), 250);     // several quick clicks: only the last one is sent
 }
-// The script never answered, so the others did not get this change: go back to what everyone hears.
-function noAnswer() {
-  seq = 0;
-  const h = readHash();
-  if (h) apply(h);
-  const el = $("#sync"), was = el.innerHTML;
-  el.textContent = "no answer: check your code";
-  setTimeout(() => { el.innerHTML = was; }, 10000);
+function post(again) {
+  if (!mine || !myCode) return;
+  const n = mine.h, cb = hp("cb");
+  const body = "k=" + encodeURIComponent(myCode) + "&n=" + mine.n + "&m=" + n.m + "&s=" + n.s + "&w=" + n.w +
+    "&o=" + Math.round(n.o) + "&t=" + n.t + "&p=" + (n.p ? 1 : 0) + (again ? "&r=1" : "");
+  if (cb) fetch(cb, { method: "POST", mode: "no-cors", body: body, keepalive: true }).catch(() => {});
+  if (again >= 2) note("waiting for the screen to confirm");
+  if (again < 5) askTimer = setTimeout(() => post(again + 1), 10000);   // ask again; the script ignores what it already has
+}
+function note(t) {
+  const el = $("#sync");
+  if (syncText == null) syncText = el.innerHTML;
+  if (t) el.textContent = t; else el.innerHTML = syncText;
+}
+// true = this address may be shown; false = it is older than this person's own last change
+function settled() {
+  if (!mine) return true;
+  const no = hp("no") === String(mine.n);          // refused: the code is not valid any more
+  if (!no && Number(hp("a") || 0) < mine.n && Date.now() - mine.at < 120000) return false;
+  mine = null; store.set("mine", null); clearTimeout(sendTimer); clearTimeout(askTimer); note("");
+  if (no) { seq = 0; note("not changed: enter your code again"); askTimer = setTimeout(() => note(""), 10000); }
+  return true;
 }
 function change(f) { if (!S) return; if (!myCode) { hint(); return; } const n = Object.assign({}, S); f(n); send(n); }
 function stepSt(d) {
@@ -1038,18 +1054,20 @@ $("#vol").addEventListener("click", (e) => {
 
 // The script's address change: ignore one that is older than this page's own last click.
 addEventListener("hashchange", () => {
+  if (waitOk && hp("no") === waitOk) codeWrong("WRONG");
+  if (waitOk && hp("ok") === waitOk) codeRight();
+  if (!settled()) return;
   const n = Number(hp("n")) || 0;
   if (n && n < seq) return;
   seq = Math.max(seq, n);
-  clearTimeout(ackTimer);
   start();
 });
 function start() {
-  const h = readHash();
+  let h = readHash();
+  if (h && mine && Number(hp("a") || 0) < mine.n) h = mine.h;
   $("#wait").classList.toggle("show", !h && !S);
   if (!h) return;
-  if (waitOk && hp("ok") === waitOk) codeRight();
-  if (listening) { apply(h); return; }
+  if (listening) { setVol(myVol); apply(h); return; }
   $("#gate").classList.add("show");                 // silent until this person clicks
   $("#gNow").innerHTML = "";
   if (h.p) { $("#gNow").append("Now playing: "); const b = document.createElement("b"); b.textContent = h.m === "g" ? displayName(STATIONS[h.s]) : WORLD[h.w].name; $("#gNow").append(b); }
@@ -1057,11 +1075,14 @@ function start() {
 }
 
 /* ---------- Listening is each person's own choice ---------- */
-let listening = false;
-$("#gate").addEventListener("click", () => { listening = true; $("#gate").classList.remove("show"); setVol(myVol); start(); });
+// The viewer can drop this page for a moment (walking away, turning around). Somebody who was listening
+// less than 90 seconds ago goes on listening; everybody else starts silent.
+let listening = Math.abs(Date.now() - (Number(store.get("heard", 0)) || 0)) < 90000;
+setInterval(() => { if (listening) store.set("heard", Date.now()); }, 10000);
+$("#gate").addEventListener("click", () => { listening = true; store.set("heard", Date.now()); $("#gate").classList.remove("show"); setVol(myVol); start(); });
 $("#stop").addEventListener("click", () => {
   listening = false; blocked = false; $("#tap").classList.remove("show");
-  clearTimeout(ackTimer); gStop(); wStop(); S = null; seq = 0; start();
+  gStop(); wStop(); S = null; store.set("heard", 0); start();
 });
 
 /* ---------- The code ---------- */
@@ -1072,7 +1093,7 @@ function hint() { const c = $("#ctl"); c.textContent = "CODE NEEDED"; c.style.co
 function draw() { $("#code").classList.remove("bad"); $("#code").textContent = (typed + "------").slice(0, 6); }
 function closePad() { $("#pad").classList.remove("show"); typed = ""; waitOk = ""; clearTimeout(padTimer); }
 function codeRight() { myCode = tryCode; store.set("code", myCode); closePad(); look(); }
-function codeWrong(t) { waitOk = ""; typed = ""; $("#code").classList.add("bad"); $("#code").textContent = t; }
+function codeWrong(t) { clearTimeout(padTimer); waitOk = ""; typed = ""; $("#code").classList.add("bad"); $("#code").textContent = t; }
 function press(k) {
   if (k === "CLOSE") { closePad(); return; }
   if (waitOk) return;
@@ -1084,7 +1105,7 @@ function press(k) {
   tryCode = typed; waitOk = "q" + Math.random().toString(36).slice(2, 10);
   $("#code").textContent = "......";
   fetch(cb, { method: "POST", mode: "no-cors", body: "k=" + tryCode + "&q=" + waitOk }).catch(() => {});
-  padTimer = setTimeout(() => codeWrong("WRONG"), 7000);
+  clearTimeout(padTimer); padTimer = setTimeout(() => { if (waitOk) codeWrong("NO ANSWER"); }, 25000);   // "WRONG" comes from the script itself
 }
 ["1", "2", "3", "4", "5", "CLEAR", "6", "7", "8", "9", "0", "CLOSE"].forEach((k) => {
   const d = document.createElement("div"); d.textContent = k; if (k.length > 1) d.className = "w"; d.addEventListener("click", () => press(k)); $("#keys").append(d);
@@ -1095,6 +1116,7 @@ $("#ctl").addEventListener("click", () => {
   typed = ""; draw(); $("#pad").classList.add("show");
 });
 look();
+if (mine) { if (Number(hp("a") || 0) < mine.n) { seq = mine.n; post(1); } else { mine = null; store.set("mine", null); } }
 start();
 syncClock().then(() => { if (S && S.m === "g") { gSync(); tick(); } });
 setInterval(syncClock, 30 * 60000);
