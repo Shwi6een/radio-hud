@@ -44,9 +44,9 @@
   #name { position: absolute; top: 20px; left: 400px; right: 400px; text-align: center; color: #fff;
     font: bold 46px Arial, sans-serif; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .2s; }
 
-  .tile { position: absolute; top: 175px; transform: translate(-50%, -50%); border-radius: 14px; overflow: hidden;
-    transition: left .45s ease, width .45s ease, height .45s ease, opacity .45s ease, box-shadow .45s; background: #222; }
-  .tile.flat { transition: none; }
+  #wheel { isolation: isolate; }
+  .tile { position: absolute; left: 0; top: 175px; border-radius: 14px; overflow: hidden; opacity: 0; will-change: transform, opacity;
+    transition: box-shadow .3s; background: #222; }
   .tile img { width: 100%; height: 100%; display: block; object-fit: cover; }
   .tile.c { outline: 5px solid #fff; box-shadow: 0 0 30px var(--acc); }
   .tile .lg { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -597,22 +597,53 @@ const wTiles = makeTiles(NW, (el, i) => {
   el.querySelector("span").textContent = WORLD[i].flag || "";
   el.querySelector("b").textContent = WORLD[i].name;
 });
-function placeTiles(tiles, cur, show) {
-  const n = tiles.length;
-  tiles.forEach((el, i) => {
-    let o = rel(i, cur, n);
-    const vis = show && Math.abs(o) <= 3;
-    if (!vis) o = Math.max(-4, Math.min(4, o));
-    const jump = Math.abs(o - el._o) > 3;               // wrapped around: move it without sliding across
-    el.classList.toggle("flat", jump);
-    const a = Math.min(3, Math.abs(o)), sz = SIZES[a];
-    el.style.left = (CX + o * SLOT) + "px";
-    el.style.width = el.style.height = sz + "px";
-    el.style.opacity = vis ? ALPHA[a] : 0;
-    el.style.pointerEvents = vis ? "auto" : "none";   // hidden icons must not catch clicks
-    el.classList.toggle("c", vis && o === 0);
-    el._o = o;
+/* The wheel has one position that glides to the chosen station, and every icon is drawn from it. So the icons always move
+   together, however many stations are passed at once, and they fade out at the ends instead of jumping across. */
+const wheels = [];
+function wheelOf(tiles) {
+  let w = wheels.find((x) => x.tiles === tiles);
+  if (!w) {
+    w = { tiles: tiles, pos: 0, to: 0, on: 0, onTo: 0, fresh: true }; wheels.push(w);
+    tiles.forEach((el) => { el.style.width = el.style.height = SIZES[0] + "px"; });
+  }
+  return w;
+}
+const mix = (list, a) => { const i = Math.min(list.length - 1, Math.floor(a)), k = Math.min(list.length - 1, i + 1); return list[i] + (list[k] - list[i]) * (a - i); };
+function drawWheel(w) {
+  const n = w.tiles.length, edge = Math.min(3.5, n / 2);
+  w.tiles.forEach((el, i) => {
+    let o = wrap(i - w.pos, n); if (o > n / 2) o -= n;
+    const a = Math.abs(o), near = a < edge;
+    el.style.visibility = near && w.on > .01 ? "visible" : "hidden";
+    if (near) {
+      el.style.transform = "translate3d(" + (CX + o * SLOT).toFixed(2) + "px,0,0) translate(-50%,-50%) scale(" + (mix(SIZES, Math.min(3, a)) / SIZES[0]).toFixed(4) + ")";
+      el.style.opacity = (mix(ALPHA, Math.min(3, a)) * Math.min(1, (edge - a) / .5) * w.on).toFixed(3);
+    }
+    el.classList.toggle("c", a < .5 && w.onTo === 1);
   });
+}
+let wheelRaf = 0, wheelAt = 0;
+function wheelStep(t) {
+  const dt = Math.min(100, Math.max(1, t - wheelAt)); wheelAt = t;
+  let busy = false;
+  wheels.forEach((w) => {
+    if (w.pos === w.to && w.on === w.onTo) return;
+    w.pos += (w.to - w.pos) * (1 - Math.exp(-dt / 120));
+    w.on += (w.onTo - w.on) * (1 - Math.exp(-dt / 70));
+    if (Math.abs(w.to - w.pos) < .002) w.pos = w.to = wrap(w.to, w.tiles.length);
+    if (Math.abs(w.onTo - w.on) < .01) w.on = w.onTo;
+    if (w.pos !== w.to || w.on !== w.onTo) busy = true;
+    drawWheel(w);
+  });
+  wheelRaf = busy ? requestAnimationFrame(wheelStep) : 0;
+}
+function placeTiles(tiles, cur, show) {
+  const w = wheelOf(tiles), n = tiles.length;
+  w.to += rel(cur, wrap(Math.round(w.to), n), n);       // the short way round from the last choice: quick clicks keep turning the same way
+  w.onTo = show ? 1 : 0;
+  if (w.fresh || w.on < .05) { w.pos = w.to = wrap(cur, n); w.fresh = false; drawWheel(w); }     // not in sight: be there at once
+  tiles.forEach((el, i) => { el._o = rel(i, cur, n); el.style.pointerEvents = show && Math.abs(el._o) <= 3 ? "auto" : "none"; });
+  if (!wheelRaf && (w.pos !== w.to || w.on !== w.onTo)) { wheelAt = performance.now(); wheelRaf = requestAnimationFrame(wheelStep); }
 }
 
 /* ---------- World Radio logos (official TuneIn logo first) ---------- */
