@@ -93,13 +93,16 @@
   #ctl.on { color: #2fe06a; border-color: #1c6b38; }
   #stage.guest .arr, #stage.guest .cb, #stage.guest #seek { cursor: default; }
   #stage.guest #bPrev, #stage.guest #bNext, #stage.guest .arr { opacity: .35; }
+  /* Orbitron (SIL Open Font License), only the letters of these two lines */
+  @font-face { font-family: Orb; font-weight: 900; src: url(data:font/woff2;base64,d09GMgABAAAAAAS4ABAAAAAACcAAAARbAAIAQgAAAAAAAAAAAAAAAAAAAAAAAAAAGiobgUAcKgZgP1NUQVQqAGwRCAqHBIVjATYCJANACyIABCAFhBAHIAwHG+UHCK4HbEOko7UPh5JEzLAfpmHH7bGSJ6mhUs653E9f0H+Nlf3+zNLM7LI6Ik+kgPWxApZXHihhhy4VzTJCn0r5+MSTveP3czcxfxOxPxFBzDdPGUidbpGQtXmCh4dLff/+ZVswFpscoGhAZmksj1Z74MUY94r0fXBt/xBL1lgot+uIpRs1i0WV4ZKpdPtiGoq1X6o9v/zv1+h/gHfY4DF83nMJMf/X1KuFFkiSD3Q8kWyqpP9m0VqNu4kNKKJsbacjGo5wCnMDsyfOjufwYgQSABBJRBBG9OsEgh4++MN8fRbYXzuDc2DzgK8k+vOgdw5U3aTxTJ404toQQTAiLqusa9W2Q+cmcAJxvKycvCBKSqRUpzZ8B0J9Z9yioKgBT/Vapt6FNiXRy+jrTKHugU216UC3vwxBfSwUqTJxBL65VNyCBOvkGwAr+U50wxerSH6R/E65K9zpsJB/ioXA5RM73A72A3TAk43566EBB1rg70eHAxyAEUBDdwsADDjQQCDQQLQBqOEiMB0yCirqWmYtlIAOGTllNU1dC8XdVJgQToIARPUfB0AFAB2AOtASQK8AAB4AGLkkSSDJPZTqTMzkMpm+nA0NropdwXTsmLk6Pp6xnh8e8lMlwrmoq6AsyVBid3QUBC6ZQ6nrAP89BPY4KDcSxeDgYLpdDPSumcrSYiZAUpQi1CNa0UUfXDKh8XhA3I7sPwP9FFxzGVtzwDYcWq+VsfqJ0K/FVdjTQLBvQrBJgpC2Z8NFoJKQlikHaCTUs8iKXc5jKZNUJrVFncbN7eS047C1gXlEQcqZaV+U7B0lq6f6UnyplMPFBYB3gG8eCEhQD/hdsmbRxU0GPW+eC+6cA+vdMUxplDJXo1Kqr8iLSG+J/5AeWPJ9I9pXyJBUbBM0hHqr6M5J7N3cssHLu2+B6TGC6H/FauWI9I309c2vPjR7e+d+xcwCswym3DigvUOUVFSk04/6v/vHyrrZTJLJLEt/HR8/FvpRmlf04GLXsVL4HHnfKlnjgzax26q6D5ouPpYt4BJY8C0nFliR/h58kjInqq6qU/gRd58GawAgYKZ3r7h44kx9U9P9Btwnqx8Afh3jlFckgvsJsgyAcL9NmSeK+gsOknh3Jb4IMw+WIYhkFqz5h+UMUc/aUwXRZDCeaSIZh1BG8z/U/BK219BHFkCgYgbJFOIwpxmBgjMEagvAf4B40uKHZ0pR4zkDgQo9y8toii43qyVOowQpnkiis4R4hZwLl6Z6jhw4NID4eHhFILMO7UFaerYdGei5cA5pg+CxPTtNbRnD/KBDF3r6EEuXtoFLmI5xcztwRIKhba7GwQtn3NZ37Tm1Z8uBoT0X9rldDBxt5YCMu7IhXR3u23pGOmsXUtSeTwk0bTlTQhgunSW003EtKz3r1JYdJwOIJyTF4T0+Lp5tATFNrTR+QUwWOruB5qVboT8aQNlR5o2hBeVBKJUOBAlhDzf5hH6Ph+iULwEAAAA=) format("woff2"); }
+  @font-face { font-family: Orb; font-weight: 700; src: url(data:font/woff2;base64,d09GMgABAAAAAASkABAAAAAAChAAAARHAAIAQgAAAAAAAAAAAAAAAAAAAAAAAAAAGiobgUAcKgZgP1NUQVQqAGwRCAqHWIVAATYCJANACyIABCAFhAoHIAwHG7wHAJ4F5Rj6mhZNNrsrLl2/Q+SxCJ5fa/P+3z3ziHmI5GuE5okEXTxfTHSaWCM0QoK6/v/v922fK1+ezWD+Rl3uH3EPCQ1pEqaRBIlFiHRt4MOvuTeTm6cl7P4yohWWGI2saQmxbPcR8WiiycQb4P8d9vT3jn9twYkbLEsDTuQ11uaxFm5NMKAxxnlZaZYFGlkq6ixBwjJ2dO9mAToAAjEQgoG/o+n2Fn+x2LTQ4g/rvCc6FBYB/I6knKnIULh04ATGxZted5cALYnS5SpWq12vQeMWEQ3hBAcnF43OYCFWtT1B15BmTZxhvMnCUHWurC555OkTfD/yWOKuznryQ07pmrRy6xnYAwWjr6tRbC7SOnsLEaQZvxmw1+4njhEb7RhZA++fKQ/EEzaa8s8YCCbPfB+UpuwrWMIQ4kJggsAcdjFgjeYBJAREwd4CSCCDCY7AhNAMRrxxjC1HgRLlqtRrqv4BZ8xTrEyl2l/ojTbSUIMN1FcPnvnxgap/asAAsATGEMsQUwAUABKq0QQQJH8Shu2rHe+OIbwc2uWByPLelVm63JpYaTMnS2OKFhnQDkzaKpIbxwVAe7Y8HgKeTDWsWS34j3U9m156SYBcOLrYCjFPink8AtRaqJDcXibDNkRnJteFxg3WlwlsjN6mo/8U2r528hm1Q3LpGBYGG2NMxKlb9QZYPsDYgtC2IwkCT5WOp/fEVD4s1t6lJaI29a1iSBrkBaMwaVhvaavuNqi1NnuZScAp6SOvAcRMn2aeuMSYmbkyVp6LPPIznslpAOnnWuhNTRpbbZzGTmOi8PryEeITfa+kk2sJoAZtyCP1cJxRTHU19Un1NToKzy+O3WC54EHoV+IqOpiyda8OOYTJsXICc3uL61ikfHMWC4XHV24fY+1NoX6VFz7ZV/dPzk6u2SDyPHf+h980sMsur3g1YJwEvpARvLVvFuecfMkL2jaFj3p87pyjyOOr5AjGyqcmU4ERwMBE0c8OQKqyDbpKWV+EkJ8ZTVulJH59n8atTNEXa/9v3y8AAZLcpci7hRN1+p808x/Ai4CJAX793tSV+d8oup6/IzgwQMD3VlOecGB+P3ogxb81iF8MOR+pOVFyzkVq+scr1yHFN+zkO1KyjpScjeScLjGnSM6pEtJfhuI+7CMWBBioI6UTNuRp2tg0jaPCDfgHfRLx9ofEuMJB4qLDIgk3IxOSyGbIgZgmI6ATp3Kh63V5JkxaMm3IgEGzbLGixUhmqzdIsVWZ1mvIrGkTxtmqg2+Y0idnzTEXxg2aMG2GLVjfulmTZqSKEmXAEJdnTq9ISd+EMVFopDJK6Zm+NUeZ4BFlwmpiiHC2BT3n2WopM5Rp85R+tkJenj/fr9RjjJLK5ut/b1+R+PhcE0b1ixUp+hXwpKlUVUsKetUndYRMVSraljf655wxFMTa69XobqLeCRuHglNVwUn0U/ynE54BAAAA) format("woff2"); }
   #gate { position: absolute; inset: 0; display: none; background: radial-gradient(ellipse at 50% 45%, #17171b, #050506 68%); cursor: pointer; }
   #gate.show { display: block; }
-  #gate h1 { position: absolute; left: 0; right: 0; top: 74px; text-align: center; color: #fff; font: 900 104px Arial, sans-serif; letter-spacing: 26px; text-indent: 26px; }
+  #gate h1 { position: absolute; left: 0; right: 0; top: 74px; text-align: center; color: #fff; font: 900 98px Orb, Arial, sans-serif; letter-spacing: 16px; text-indent: 16px; }
   #gate p { position: absolute; left: 0; right: 0; top: 214px; text-align: center; color: #8d8d93; font: 30px Arial, sans-serif; }
   #gate p b { color: #f5b82e; }
   #gate .go { position: absolute; left: 50%; top: 292px; transform: translateX(-50%); height: 104px; padding: 0 62px; border-radius: 54px; border: 4px solid var(--acc);
-    display: flex; align-items: center; gap: 30px; color: #fff; font: bold 44px Arial, sans-serif; white-space: nowrap; background: rgba(250,134,51,.14); }
+    display: flex; align-items: center; gap: 30px; color: #fff; font: 700 40px Orb, Arial, sans-serif; letter-spacing: 3px; white-space: nowrap; background: rgba(250,134,51,.14); }
   #gate .go svg { width: 44px; height: 44px; fill: var(--acc); }
   #gate small { position: absolute; left: 0; right: 0; top: 424px; text-align: center; color: #6d6d73; font: 24px Arial, sans-serif; }
   #gate u { position: absolute; background: var(--acc); border-radius: 4px; }
@@ -1026,7 +1029,7 @@ function post(again) {
   const body = "k=" + encodeURIComponent(myCode) + "&n=" + mine.n + "&m=" + n.m + "&s=" + n.s + "&w=" + n.w +
     "&o=" + Math.round(n.o) + "&t=" + n.t + "&p=" + (n.p ? 1 : 0) + (again ? "&r=1" : "");
   if (cb) fetch(cb, { method: "POST", mode: "no-cors", body: body, keepalive: true }).catch(() => {});
-  if (again >= 2) note("waiting for the screen to confirm");
+  if (again >= 2) note("waiting to confirm");
   if (again < 5) askTimer = setTimeout(() => post(again + 1), 10000);   // ask again; the script ignores what it already has
 }
 function note(t) {
@@ -1040,7 +1043,7 @@ function settled() {
   const no = hp("no") === String(mine.n);          // refused: the code is not valid any more
   if (!no && Number(hp("a") || 0) < mine.n && Date.now() - mine.at < 120000) return false;
   mine = null; store.set("mine", null); clearTimeout(sendTimer); clearTimeout(askTimer); note("");
-  if (no) { seq = 0; note("not changed: enter your code again"); askTimer = setTimeout(() => note(""), 10000); }
+  if (no) { seq = 0; note("enter your code again"); askTimer = setTimeout(() => note(""), 10000); }
   return true;
 }
 function change(f) { if (!S) return; if (!myCode) { hint(); return; } const n = Object.assign({}, S); f(n); send(n); }
