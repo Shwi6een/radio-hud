@@ -69,7 +69,11 @@
 
   .cb { position: absolute; top: 425px; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; }
   .cb svg { fill: #fff; }
-  #bPrev { left: 1130px; } #bNext { left: 1410px; }
+  #bPrev { left: 1010px; } #bNext { left: 1530px; }
+  .ten { width: 84px; height: 84px; } #b10 { left: 1142px; } #f10 { left: 1398px; }
+  .ten svg { width: 66px; height: 66px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .ten text { fill: #fff; stroke: none; font: bold 11px Arial, sans-serif; }
+  .ten.hide { display: none; }
   #bPrev svg, #bNext svg { width: 46px; height: 46px; }
   #bPlay { left: 1270px; width: 80px; height: 80px; border-radius: 50%; background: #fff; }
   #bPlay svg { width: 36px; height: 36px; fill: #000; }
@@ -92,7 +96,7 @@
   #stop i { width: 18px; height: 18px; background: var(--acc); display: block; }
   #ctl.on { color: #2fe06a; border-color: #1c6b38; }
   #stage.guest .arr, #stage.guest .cb, #stage.guest #seek { cursor: default; }
-  #stage.guest #bPrev, #stage.guest #bNext, #stage.guest .arr { opacity: .35; }
+  #stage.guest #bPrev, #stage.guest #bNext, #stage.guest .ten, #stage.guest .arr { opacity: .35; }
   /* Orbitron (SIL Open Font License), only the letters of these two lines */
   @font-face { font-family: Orb; font-weight: 900; src: url(data:font/woff2;base64,d09GMgABAAAAAAS4ABAAAAAACcAAAARbAAIAQgAAAAAAAAAAAAAAAAAAAAAAAAAAGiobgUAcKgZgP1NUQVQqAGwRCAqHBIVjATYCJANACyIABCAFhBAHIAwHG+UHCK4HbEOko7UPh5JEzLAfpmHH7bGSJ6mhUs653E9f0H+Nlf3+zNLM7LI6Ik+kgPWxApZXHihhhy4VzTJCn0r5+MSTveP3czcxfxOxPxFBzDdPGUidbpGQtXmCh4dLff/+ZVswFpscoGhAZmksj1Z74MUY94r0fXBt/xBL1lgot+uIpRs1i0WV4ZKpdPtiGoq1X6o9v/zv1+h/gHfY4DF83nMJMf/X1KuFFkiSD3Q8kWyqpP9m0VqNu4kNKKJsbacjGo5wCnMDsyfOjufwYgQSABBJRBBG9OsEgh4++MN8fRbYXzuDc2DzgK8k+vOgdw5U3aTxTJ404toQQTAiLqusa9W2Q+cmcAJxvKycvCBKSqRUpzZ8B0J9Z9yioKgBT/Vapt6FNiXRy+jrTKHugU216UC3vwxBfSwUqTJxBL65VNyCBOvkGwAr+U50wxerSH6R/E65K9zpsJB/ioXA5RM73A72A3TAk43566EBB1rg70eHAxyAEUBDdwsADDjQQCDQQLQBqOEiMB0yCirqWmYtlIAOGTllNU1dC8XdVJgQToIARPUfB0AFAB2AOtASQK8AAB4AGLkkSSDJPZTqTMzkMpm+nA0NropdwXTsmLk6Pp6xnh8e8lMlwrmoq6AsyVBid3QUBC6ZQ6nrAP89BPY4KDcSxeDgYLpdDPSumcrSYiZAUpQi1CNa0UUfXDKh8XhA3I7sPwP9FFxzGVtzwDYcWq+VsfqJ0K/FVdjTQLBvQrBJgpC2Z8NFoJKQlikHaCTUs8iKXc5jKZNUJrVFncbN7eS047C1gXlEQcqZaV+U7B0lq6f6UnyplMPFBYB3gG8eCEhQD/hdsmbRxU0GPW+eC+6cA+vdMUxplDJXo1Kqr8iLSG+J/5AeWPJ9I9pXyJBUbBM0hHqr6M5J7N3cssHLu2+B6TGC6H/FauWI9I309c2vPjR7e+d+xcwCswym3DigvUOUVFSk04/6v/vHyrrZTJLJLEt/HR8/FvpRmlf04GLXsVL4HHnfKlnjgzax26q6D5ouPpYt4BJY8C0nFliR/h58kjInqq6qU/gRd58GawAgYKZ3r7h44kx9U9P9Btwnqx8Afh3jlFckgvsJsgyAcL9NmSeK+gsOknh3Jb4IMw+WIYhkFqz5h+UMUc/aUwXRZDCeaSIZh1BG8z/U/BK219BHFkCgYgbJFOIwpxmBgjMEagvAf4B40uKHZ0pR4zkDgQo9y8toii43qyVOowQpnkiis4R4hZwLl6Z6jhw4NID4eHhFILMO7UFaerYdGei5cA5pg+CxPTtNbRnD/KBDF3r6EEuXtoFLmI5xcztwRIKhba7GwQtn3NZ37Tm1Z8uBoT0X9rldDBxt5YCMu7IhXR3u23pGOmsXUtSeTwk0bTlTQhgunSW003EtKz3r1JYdJwOIJyTF4T0+Lp5tATFNrTR+QUwWOruB5qVboT8aQNlR5o2hBeVBKJUOBAlhDzf5hH6Ph+iULwEAAAA=) format("woff2"); }
   @font-face { font-family: Orb; font-weight: 700; src: url(data:font/woff2;base64,d09GMgABAAAAAASkABAAAAAAChAAAARHAAIAQgAAAAAAAAAAAAAAAAAAAAAAAAAAGiobgUAcKgZgP1NUQVQqAGwRCAqHWIVAATYCJANACyIABCAFhAoHIAwHG7wHAJ4F5Rj6mhZNNrsrLl2/Q+SxCJ5fa/P+3z3ziHmI5GuE5okEXTxfTHSaWCM0QoK6/v/v922fK1+ezWD+Rl3uH3EPCQ1pEqaRBIlFiHRt4MOvuTeTm6cl7P4yohWWGI2saQmxbPcR8WiiycQb4P8d9vT3jn9twYkbLEsDTuQ11uaxFm5NMKAxxnlZaZYFGlkq6ixBwjJ2dO9mAToAAjEQgoG/o+n2Fn+x2LTQ4g/rvCc6FBYB/I6knKnIULh04ATGxZted5cALYnS5SpWq12vQeMWEQ3hBAcnF43OYCFWtT1B15BmTZxhvMnCUHWurC555OkTfD/yWOKuznryQ07pmrRy6xnYAwWjr6tRbC7SOnsLEaQZvxmw1+4njhEb7RhZA++fKQ/EEzaa8s8YCCbPfB+UpuwrWMIQ4kJggsAcdjFgjeYBJAREwd4CSCCDCY7AhNAMRrxxjC1HgRLlqtRrqv4BZ8xTrEyl2l/ojTbSUIMN1FcPnvnxgap/asAAsATGEMsQUwAUABKq0QQQJH8Shu2rHe+OIbwc2uWByPLelVm63JpYaTMnS2OKFhnQDkzaKpIbxwVAe7Y8HgKeTDWsWS34j3U9m156SYBcOLrYCjFPink8AtRaqJDcXibDNkRnJteFxg3WlwlsjN6mo/8U2r528hm1Q3LpGBYGG2NMxKlb9QZYPsDYgtC2IwkCT5WOp/fEVD4s1t6lJaI29a1iSBrkBaMwaVhvaavuNqi1NnuZScAp6SOvAcRMn2aeuMSYmbkyVp6LPPIznslpAOnnWuhNTRpbbZzGTmOi8PryEeITfa+kk2sJoAZtyCP1cJxRTHU19Un1NToKzy+O3WC54EHoV+IqOpiyda8OOYTJsXICc3uL61ikfHMWC4XHV24fY+1NoX6VFz7ZV/dPzk6u2SDyPHf+h980sMsur3g1YJwEvpARvLVvFuecfMkL2jaFj3p87pyjyOOr5AjGyqcmU4ERwMBE0c8OQKqyDbpKWV+EkJ8ZTVulJH59n8atTNEXa/9v3y8AAZLcpci7hRN1+p808x/Ai4CJAX793tSV+d8oup6/IzgwQMD3VlOecGB+P3ogxb81iF8MOR+pOVFyzkVq+scr1yHFN+zkO1KyjpScjeScLjGnSM6pEtJfhuI+7CMWBBioI6UTNuRp2tg0jaPCDfgHfRLx9ofEuMJB4qLDIgk3IxOSyGbIgZgmI6ATp3Kh63V5JkxaMm3IgEGzbLGixUhmqzdIsVWZ1mvIrGkTxtmqg2+Y0idnzTEXxg2aMG2GLVjfulmTZqSKEmXAEJdnTq9ISd+EMVFopDJK6Zm+NUeZ4BFlwmpiiHC2BT3n2WopM5Rp85R+tkJenj/fr9RjjJLK5ut/b1+R+PhcE0b1ixUp+hXwpKlUVUsKetUndYRMVSraljf655wxFMTa69XobqLeCRuHglNVwUn0U/ynE54BAAAA) format("woff2"); }
@@ -137,7 +141,9 @@
   </div>
 
   <div class="cb" id="bPrev"><svg viewBox="0 0 24 24"><path d="M6 6h2.2v12H6zM9.5 12 18 6v12z"/></svg></div>
+  <div class="cb ten" id="b10"><svg viewBox="0 0 32 32"><path d="M9.5 8.5A10 10 0 1 1 6 16"/><polyline points="9.5 3.5 9.5 8.5 14.5 8.5"/><text x="16" y="20.2" text-anchor="middle">10</text></svg></div>
   <div class="cb" id="bPlay"><svg viewBox="0 0 24 24" id="playIcon"></svg></div>
+  <div class="cb ten" id="f10"><svg viewBox="0 0 32 32"><path d="M22.5 8.5A10 10 0 1 0 26 16"/><polyline points="22.5 3.5 22.5 8.5 17.5 8.5"/><text x="16" y="20.2" text-anchor="middle">10</text></svg></div>
   <div class="cb" id="bNext"><svg viewBox="0 0 24 24"><path d="M15.8 6H18v12h-2.2zM6 6l8.5 6L6 18z"/></svg></div>
 
   <div id="vol"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>
@@ -945,6 +951,7 @@ function renderAll() {
   $("#bW").classList.toggle("on", !g);
   $("#onair").classList.toggle("hide", g || !S.p);
   $("#seekWrap").classList.toggle("hide", !g);
+  $("#b10").classList.toggle("hide", !g); $("#f10").classList.toggle("hide", !g);   // live stations have no seeking
   placeTiles(gTiles, S.s, g);
   placeTiles(wTiles, S.w, !g);
   $("#playIcon").innerHTML = S.p ? ICON_PAUSE : ICON_PLAY;
@@ -1046,6 +1053,12 @@ function settled() {
   if (no) { seq = 0; note("enter your code again"); askTimer = setTimeout(() => note(""), 10000); }
   return true;
 }
+// ten seconds back or forward, for everybody
+function skip(d) {
+  if (!S || S.m !== "g") return;
+  const T = totalOf(STATIONS[S.s]), p = Math.max(0, Math.min(T - 1, gPos() + d));
+  change((n) => { n.o = p; n.t = nowT(); n.p = true; });
+}
 function change(f) { if (!S) return; if (!myCode) { hint(); return; } const n = Object.assign({}, S); f(n); send(n); }
 function stepSt(d) {
   change((n) => { if (n.m === "g") { n.s = wrap(n.s + d, NG); n.o = 0; n.t = nowT(); } else n.w = wrap(n.w + d, NW); n.p = true; });
@@ -1074,6 +1087,8 @@ wTiles.forEach((el, i) => el.addEventListener("click", () => {
 }));
 $("#bPrev").addEventListener("click", () => (S.m === "g" ? songJump(-1) : stepSt(-1)));
 $("#bNext").addEventListener("click", () => (S.m === "g" ? songJump(1) : stepSt(1)));
+$("#b10").addEventListener("click", () => skip(-10));
+$("#f10").addEventListener("click", () => skip(10));
 $("#bPlay").addEventListener("click", () => change((n) => { n.p = !n.p; }));
 $("#seek").addEventListener("click", (e) => {
   if (S.m !== "g") return;
