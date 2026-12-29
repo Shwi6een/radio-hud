@@ -5,7 +5,7 @@
 header{display:flex;align-items:center;gap:10px}header b{font-size:22px;letter-spacing:2px;margin-right:4px}header i{flex:1;height:4px;background:#fa8633;box-shadow:0 0 10px #fa8633}
 button{font:inherit;color:inherit;background:#262423;border:2px solid #4b4643;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);cursor:pointer;font-size:15px;letter-spacing:.5px;padding:0 4px;display:grid;place-items:center;line-height:1.15}
 button:hover{background:#34302e}button:active{background:#6b4526}button.on{background:#fa8633;border-color:#ffbd86;color:#1a1008}
-header button{height:46px;min-width:112px;font-size:16px}header .pw{min-width:86px}header .x{min-width:46px;font-size:22px}
+header button{height:46px;min-width:88px;font-size:14px;padding:0 6px}header .pw{min-width:86px}header .x{min-width:46px;font-size:22px}
 main{display:grid;grid-template-columns:1fr 316px;gap:24px;min-height:0}
 h4{font-size:13px;letter-spacing:2.5px;color:#fa8633;margin:0 0 7px;height:15px}.row{display:grid;gap:8px;margin-bottom:12px}
 .c4{grid-template-columns:repeat(4,1fr)}.c5{grid-template-columns:repeat(5,1fr)}.c7{grid-template-columns:repeat(7,1fr)}.c12{grid-template-columns:repeat(12,1fr);gap:6px}
@@ -16,18 +16,20 @@ section{display:none}section.on{display:block}.sp{display:grid;grid-template-col
 .g button{height:36px;font-size:11.5px}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 #mini{display:none;width:1024px;height:512px;font-size:120px;letter-spacing:10px;clip-path:none;border:14px solid #fa8633;background:#171616}body.min #hud{display:none}body.min #mini{display:grid}
 </style></head><body><div id="hud">
-<header><b>SINTERRA</b><button data-t="laser">LASER</button><button data-t="heads">HEADS</button><button data-t="neon">NEON</button><i></i><button class="pw" id="pw">ON</button><button class="x" id="min">–</button></header>
+<header><b>SINTERRA</b><button data-t="laser">LASER</button><button data-t="heads">HEADS</button><button data-t="neon">NEON</button><button data-t="lamps">LAMPS</button><button data-t="rings">RINGS</button><i></i><button class="pw" id="pw">ON</button><button class="x" id="min">–</button></header>
 <main><div>
 <section id="laser"><h4>MOVES</h4><div class="row c4 mv" id="lm"></div><h4>FLASH</h4><div class="row c5" id="lf"></div><h4>COLORS - UP TO 8, IN ORDER</h4><div class="row c12 sw" id="lc"></div><div class="row c4" id="le" style="margin:0"></div></section>
 <section id="heads"><h4>MOVES</h4><div class="row c4 mv" id="hm"></div><h4>FLASH</h4><div class="row c7" id="hf"></div><h4>COLOR</h4><div class="row c12 sw" id="hc"></div><div class="row c5" id="hb" style="margin:0"></div></section>
+<section id="lamps"><h4>PATTERN</h4><div class="row c5" id="pm"></div><div style="display:grid;grid-template-columns:1fr 1.25fr;gap:0 14px"><h4>WHICH LAMPS</h4><h4>STRENGTH</h4><div class="row" style="grid-template-columns:1fr 1fr 1.15fr" id="pw2"></div><div class="row c4" id="pb"></div></div><h4>COLOR</h4><div class="row c12 sw" id="pc"></div><h4>BREATHE SPEED - SECONDS</h4><div class="row" style="grid-template-columns:repeat(6,1fr)" id="pv"></div><h4>CHAINS AND CEILING BASES</h4><div class="row" id="pr" style="margin:0;grid-template-columns:1fr 1fr"></div></section>
+<section id="rings"><h4>MOVE</h4><div class="row c4" id="rm"></div><h4>SPEED</h4><div class="row" style="grid-template-columns:1fr 1fr 1fr" id="rs"></div><h4>AUTO TAKES A NEW MOVE EVERY</h4><div class="row c4" id="re"></div><h4>NOW</h4><div class="row" style="grid-template-columns:1fr" id="rf"></div></section>
 <section id="neon"><h4>COLORS - UP TO 6, IN ORDER</h4><div class="row c12 sw" id="nc"></div><h4>CHANGE</h4><div class="row c4" id="ns"></div><h4>STRENGTH</h4><div class="row c4" id="nb"></div><h4>TOGETHER</h4><div class="row" style="grid-template-columns:1fr 1fr" id="nt"></div><h4>FLOOR - INSIDE NEON - RAILINGS - DJ BOOTH</h4></section>
 </div><div><h4>SPEED</h4><div class="sp"><button id="dn">–</button><div id="bpm"></div><button id="up">+</button></div><button id="tap">TAP</button><div class="row c4 g" id="gn"></div><h4>SHOW</h4><button id="auto" class="h" style="width:100%;margin-bottom:8px">AUTO MOVES</button><button id="now">DROP NOW</button><h4 style="margin-top:12px">DJ SCREEN</h4><div class="row" style="grid-template-columns:repeat(3,1fr);margin:0" id="ds"></div></div></main></div>
 <button id="mini">LIGHTS</button>
 <script>
 const $=q=>document.querySelector(q),PAL=["20C4FF","1F4DFF","7A2CFF","FF2BD0","FF2233","FF862E","FFD21F","3DFF5A","12E6B0","FFFFFF","FFB9E6","B9C9FF"];
 const MV={fan:"M26 28L4 5M26 28L15 2M26 28V1M26 28L37 2M26 28L48 5",wave:"M2 18C9 0 16 0 24 16S40 32 50 11",cross:"M7 28L45 2M45 28L7 2M18 28L34 2M34 28L18 2",circles:"M14 4a11 11 0 1 0 .1 0M38 4a11 11 0 1 0 .1 0",chase:"M5 28V21M15 28V15M26 28V9M37 28V4M48 28V1",sweep:"M4 28L18 2M15 28L29 2M26 28L40 2M37 28L50 2",strobe:"M29 1L16 17H27L22 29L38 12H27Z",drop:"M26 15L4 3M26 15L4 27M26 15L48 3M26 15L48 27M26 1V29"};
-let S={tab:"laser",lon:1,mode:"fan",auto:1,lf:"own",lc:["20C4FF","1F4DFF"],every:4,club:0,hon:1,follow:1,hm:"fan",hf:"auto",hc:"FFFFFF",hb:60,non:1,nc:["FF862E","FFFFFF"],ns:"slow",nb:100,bpm:124,ds:"fast",min:0};const KEYS=Object.keys(S).filter(k=>k!=="min"&&k!=="tab");
-const pack=()=>KEYS.map(k=>Array.isArray(S[k])?S[k].join("-"):S[k]).join("_"),unpack=t=>{const v=t.split("_");if(v.length!==KEYS.length)return;KEYS.forEach((k,i)=>{S[k]=Array.isArray(S[k])?v[i].split("-").filter(x=>/^[0-9A-F]{6}$/.test(x)):typeof S[k]==="number"?+v[i]||0:v[i]});if(!S.lc.length)S.lc=["20C4FF"];if(!S.nc.length)S.nc=["FF862E"]};
+let S={tab:"laser",lon:1,mode:"fan",auto:1,lf:"own",lc:["20C4FF","1F4DFF"],every:4,club:0,hon:1,follow:1,hm:"fan",hf:"auto",hc:"FFFFFF",hb:60,non:1,nc:["FF862E","FFFFFF"],ns:"slow",nb:100,bpm:124,ds:"fast",pon:1,pm:"wave",pw:"all",pc:"FFFFFF",pb:80,pt:100,pv:4,rm:"up",rs:"normal",re:60,min:0};const KEYS=Object.keys(S).filter(k=>k!=="min"&&k!=="tab");
+const pack=()=>KEYS.map(k=>Array.isArray(S[k])?S[k].join("-"):S[k]).join("_"),unpack=t=>{const v=t.split("_");if(v.length<20)return;KEYS.forEach((k,i)=>{if(v[i]===undefined)return;S[k]=Array.isArray(S[k])?v[i].split("-").filter(x=>/^[0-9A-F]{6}$/.test(x)):typeof S[k]==="number"?+v[i]||0:v[i]});if(!S.lc.length)S.lc=["20C4FF"];if(!S.nc.length)S.nc=["FF862E"]};
 const hash=k=>{const m=new RegExp("[#&]"+k+"=([^&]*)").exec(location.hash||"");return m?decodeURIComponent(m[1]):""};
 function take(){try{const h=hash("s");if(h)unpack(h);S.min=hash("min")==="1"?1:0}catch(e){}}take();
 let q=[],busy=0;function send(...l){q=q.filter(o=>!l.some(n=>n.split(" ").slice(0,2).join()===o.split(" ").slice(0,2).join()));q.push(...l);if(!busy){busy=1;setTimeout(go,90)}}
@@ -39,8 +41,8 @@ const pick=(L,c,max)=>{const i=L.indexOf(c);if(i>=0){if(L.length>1)L.splice(i,1)
 const vec=(h,k)=>"<"+[0,2,4].map(i=>(parseInt(h.substr(i,2),16)/255*k).toFixed(4)).join(", ")+">";
 function neon(){const n=NS[S.ns],k=S.non?S.nb/100:0;send("bus clubcolor|"+n[0]+"|"+n[1]+"|"+(k?S.nc.map(c=>vec(c,k)).join("|"):"<0.0, 0.0, 0.0>"))}
 function lcol(){send("21 colors "+S.lc.join(" "))}
-function draw(){document.body.classList.toggle("min",!!S.min);document.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===S.tab));["laser","heads","neon"].forEach(t=>$("#"+t).classList.toggle("on",t===S.tab));
-const p={laser:S.lon,heads:S.hon,neon:S.non}[S.tab];$("#pw").textContent=p?"ON":"OFF";$("#pw").classList.toggle("on",!!p);$("#bpm").textContent=S.bpm;$("#auto").classList.toggle("on",!!S.auto);
+function draw(){document.body.classList.toggle("min",!!S.min);document.querySelectorAll("[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===S.tab));["laser","heads","neon","lamps","rings"].forEach(t=>$("#"+t).classList.toggle("on",t===S.tab));
+const p={laser:S.lon,heads:S.hon,neon:S.non,lamps:S.pon,rings:S.pon}[S.tab];$("#pw").textContent=p?"ON":"OFF";$("#pw").classList.toggle("on",!!p);$("#bpm").textContent=S.bpm;$("#auto").classList.toggle("on",!!S.auto);
 fill("#lm",moves(S.auto?"":S.mode,m=>{S.mode=m;S.auto=0;S.lon=1;send("21 "+m);draw()}));fill("#lf",Object.keys(FL).map(k=>btn(k,FL[k],S.lf===k,()=>{S.lf=k;send("21 flash "+k);draw()})));
 const sw=(L,f)=>PAL.map(c=>{const i=L.indexOf(c),b=btn(c,i<0?"":L.length>1?i+1:"",i>=0,()=>f(c),"");b.style.background="#"+c;return b});
 fill("#lc",sw(S.club?[]:S.lc,c=>{if(S.club){S.club=0;send("21 club");S.lc=[c]}else pick(S.lc,c,8);lcol();draw()}));
@@ -49,10 +51,20 @@ fill("#hm",moves(S.follow?"":S.hm,m=>{S.hm=m;S.follow=0;S.hon=1;send("22 "+m);dr
 fill("#hc",sw([S.hc],c=>{S.hc=c;send("22 color "+c);draw()}));fill("#hb",[btn("follow","WITH LASER",S.follow,()=>{S.follow=1;S.hon=1;send("22 follow");draw()})].concat([25,45,60,90].map((n,i)=>btn(n,["SOFT","LIGHT","NORMAL","STRONG"][i],S.hb===n,()=>{S.hb=n;send("22 bright "+n);draw()}))));
 fill("#nc",sw(S.nc,c=>{pick(S.nc,c,6);neon();draw()}));fill("#ns",Object.keys(NS).map(k=>btn(k,k.toUpperCase(),S.ns===k,()=>{S.ns=k;neon();draw()})));fill("#nb",[25,50,75,100].map(n=>btn(n,n+" %",S.nb===n,()=>{S.nb=n;S.non=1;neon();draw()})));
 fill("#nt",[btn("nl","NEON TAKES LASER COLORS",0,()=>{S.nc=S.lc.slice(0,6);S.non=1;neon();draw()}),btn("ln","LASER TAKES NEON COLORS",S.club,()=>{S.club=S.club?0:1;S.club?send("21 club"):lcol();draw()})]);
+const PM={on:"ALL ON",wave:"WAVE",chase:"ONE BY ONE",half:"HALF / HALF",fill:"FILL",random:"RANDOM",pulse:"BEAT",drop:"DROP",breathe:"BREATHE",off:"ALL OFF"};
+fill("#pm",Object.keys(PM).map(k=>btn(k,PM[k],S.pon?S.pm===k:k==="off",()=>{if(k==="off")S.pon=0;else{S.pm=k;S.pon=1}send("26 mode "+k);draw()})));
+fill("#pw2",[["all","ALL"],["sides","SIDES"],["middle","MIDDLE"]].map(([k,t])=>btn(k,t,S.pw===k,()=>{S.pw=k;send("26 who "+k);draw()})));
+fill("#pc",sw([S.pc],c=>{S.pc=c;send("26 color "+c);draw()}));fill("#pb",[25,50,80,100].map(n=>btn(n,n+" %",S.pb===n,()=>{S.pb=n;send("26 light "+n);draw()})));
+fill("#pv",[[1,"1 FAST"],[2,"2"],[4,"4"],[6,"6"],[10,"10"],[20,"20 SLOW"]].map(([k,t])=>btn(k,t,S.pv===k,()=>{S.pv=k;send("26 breath "+k);draw()})));
+fill("#pr",[["fit","FIT TO THE CEILING"],["straight","LAY ON THE SLOPE"]].map(([k,t])=>btn(k,t,0,()=>send("26 "+k))));
+fill("#rm",[["up","UP"],["down","DOWN"],["wave","WAVE"],["tilt","TILT"],["spin","SPIN"],["drop","DROP"],["show","SHOW"],["auto","AUTO"]].map(([k,t])=>btn(k,t,S.rm===k,()=>{S.rm=k;send("27 move "+k);draw()})));
+fill("#rs",["slow","normal","fast"].map(k=>btn(k,k.toUpperCase(),S.rs===k,()=>{S.rs=k;send("27 "+k);draw()})));
+fill("#re",[30,60,120,300].map(n=>btn(n,n<60?n+" SEC":n/60+" MIN",S.re===n,()=>{S.re=n;send("27 every "+n);draw()})));
+fill("#rf",[btn("fall","ALL RINGS FALL",0,()=>send("27 fall"))]);
 fill("#ds",["fast","smooth","off"].map(k=>btn(k,k.toUpperCase(),S.ds===k,()=>{S.ds=k;k==="off"?send("20 screen 0"):send("20 loop "+k,"20 screen 100");draw()})));fill("#gn",Object.keys(GN).map(k=>btn(k,k,S.bpm===GN[k],()=>speed(GN[k]),"")))}
 function speed(b){S.bpm=Math.max(60,Math.min(180,Math.round(b)));send("21 bpm "+S.bpm,"22 bpm "+S.bpm,"20 bpm "+S.bpm);draw()}
 document.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;draw()});
-$("#pw").onclick=()=>{if(S.tab==="laser"){S.lon=S.lon?0:1;send("21 "+(S.lon?"on":"off"))}else if(S.tab==="heads"){S.hon=S.hon?0:1;send("22 "+(S.hon?"on":"off"))}else{S.non=S.non?0:1;neon()}draw()};
+$("#pw").onclick=()=>{if(S.tab==="laser"){S.lon=S.lon?0:1;send("21 "+(S.lon?"on":"off"))}else if(S.tab==="heads"){S.hon=S.hon?0:1;send("22 "+(S.hon?"on":"off"))}else if(S.tab==="lamps"||S.tab==="rings"){S.pon=S.pon?0:1;send("26 mode "+(S.pon?S.pm:"off"))}else{S.non=S.non?0:1;neon()}draw()};
 $("#dn").onclick=()=>speed(S.bpm-1);$("#up").onclick=()=>speed(S.bpm+1);$("#auto").onclick=()=>{S.auto=S.auto?0:1;S.lon=1;send("21 "+(S.auto?"auto":S.mode));draw()};
 $("#now").onclick=()=>{S.lon=1;send("21 now");$("#now").classList.add("on");setTimeout(()=>$("#now").classList.remove("on"),300);draw()};
 let T=[],tt;$("#tap").onpointerdown=()=>{const n=performance.now();if(T.length&&n-T[T.length-1]>2000)T=[];T.push(n);if(T.length>12)T.shift();if(T.length>3){const b=60000*(T.length-1)/(n-T[0]);if(b>=50&&b<=200){S.bpm=Math.max(60,Math.min(180,Math.round(b)));$("#bpm").textContent=S.bpm;clearTimeout(tt);tt=setTimeout(()=>speed(b),700)}}};
