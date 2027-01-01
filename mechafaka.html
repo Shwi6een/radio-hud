@@ -80,7 +80,7 @@ if(Q.get('demo')==='full'){coins=6.412e13;slots=27;bots=[['WAR BULL',60,1],['NIG
 const need=n=>n<=9?['STEEL WASP','U']:n<=12?['STEEL CAT','U']:n<=15?['ARENA CHAMPION','R']:n<=18?['IRON PIRATE','R']:n<=21?['CRYSTAL GOLEM','E']:n<=24?['SHADOW BLADE','E']:n<=26?['ANY LEGENDARY','L']:['ANY ULTRA RARE','X'];
 const cost=n=>{const a=n<=12?8000*100**((n-7)/5):n<=18?4e6*15**((n-13)/5):n<=24?3e8*20**((n-19)/5):[2.5e10,1.5e11,3e12][n-25],p=10**(Math.floor(Math.log10(a))-1);return Math.round(a/p)*p};
 // fusion: chance of the next tier for weak / middle / strong, the fee for two strong ones, the secret
-const FU={C:[3,7,15],U:[2,4,8],R:[1.5,3,6],E:[1,2,4]},FE={C:1000,U:9e4,R:15e6,E:2.7e9},SX=.4;
+const FU={C:[10,20,35],U:[10,20,35],R:[7,14,25],E:[4,8,15]},FE={C:1000,U:9e4,R:15e6,E:2.7e9},SX=.4;
 let inM=-1,wait=0,fa=[-1,-1],fp=0,fk=0,done=null;
 function fuse(){const x=bots[fa[0]],y=bots[fa[1]];if(!x||!y)return null;const t=x.t,p=part(x)+part(y),L=LI[t],k=Math.ceil(L.length/3),G=q=>L.slice(q*k,q===2?undefined:(q+1)*k),av=X=>X.reduce((a,r)=>a+r[2],0)/X.length*.1,two=a=>{const e=10**(Math.floor(Math.log10(a))-1);return Math.round(a/e)*e};
  const [a,b,c]=FU[t],up=[a,(a+b)/2,b,(b+c)/2,c][p],N=TO[TO.indexOf(t)+1],K=LI[N],V=K.slice(0,Math.ceil(K.length/3)),X=t==='E'&&p===4?SX:0,od=p===2&&part(x)!==part(y),md=p===0?100-up:p===1?65-up:od?35:0,st=100-up-X-md,m=av(G(1)),g=av(G(2)),fee=p===4?FE[t]:two(p===3?Math.sqrt(g*FE[t]):p===2?od?g+(m-g)*.35:g:p===1?m+(g-m)*.35:m);
