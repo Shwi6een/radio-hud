@@ -107,6 +107,7 @@ function drawL(){const key=bots.map((b,i)=>b?i+b.n+b.m:'').join();if(key!==ok_){
   $('#pg').innerHTML=`<div class="ls">${ord.slice(lp*LN,lp*LN+LN).map(i=>{const b=bots[i];return`<button class="s ro ${sel===i?'on':''}" style="--c:${C[b.t]}" data-i="${i}">${img(b.n)}<span class="cp"><b class="nm">${b.n}</b><i>${g(ri(b))}/sec</i></span><span class="rt">${sg(b.m,14)}${tag(b)}<u>LV ${b.l}</u></span></button>`}).join('')}</div>${pg>1?`<div class="pn lp"><button class="b" id="ll" ${lp?'':'disabled'}>&lsaquo;</button><span>${lp+1} / ${pg}</span><button class="b" id="lr" ${lp<pg-1?'':'disabled'}>&rsaquo;</button></div>`:''}<div class="ft">${foot(1,bots[sel])}</div>`}
 // the live game
 const url=p=>location.href.split(/[?#]/)[0].replace(/\/$/,'')+'/'+p,WHY={coins:'NOT ENOUGH COINS',full:'NO FREE SLOT',late:'TOO LATE!',robot:'ROBOT NEEDED',max:'MAX LEVEL',server:'TRY AGAIN',busy:'TRY AGAIN',moved:'TRY AGAIN',wake:'ARE YOU THERE?'};
+let act=-6e4;document.addEventListener('click',()=>{const t=performance.now();if(st==='play'&&t-act>6e4){act=t;send('here')}});      // looking through the pages counts as being there
 function send(t){fetch(url('do'),{method:'POST',body:t}).catch(()=>toast('NO CONNECTION'))}
 function no(i){const b=bots[i];return b?RB.findIndex(r=>r[0]===(b.n||b.r&&b.r[0])):-1}      // the robot's number, so that the server takes the right one
 function flush(i){clearTimeout(upT);if(un){send('up|'+i+'|'+un+'|'+no(i));un=0}}
@@ -121,13 +122,15 @@ function take(a){                                                    // one mess
     const b=bots[sel];for(let k=0;b&&k<pend&&b.l<MX[b.t];k++){const c=uc(b,1);if(coins<c)break;coins-=c;b.s+=c;b.l++}
     if(sel>=0&&!b){sel=-1;sure=false}}
   if(a.open!==undefined){page=a.open<24?2+Math.floor(a.open/6):6;sel=a.open;sure=false;mv=-1}
+  if(a.full){evE.full=performance.now()+a.full*1000;evQ.unshift('full');evShow()}
+  if(a.afk&&!fold){evQ.push('afk');evShow()}
   if(window.take2)take2(a);
   draw()}
 async function poll(){for(let bad=0;;){try{const x=await fetch(url('poll'),{cache:'no-store'});if(!x.ok)throw 0;const t=await x.text();bad=0;if(t)for(const l of t.split('\n'))if(l)take(JSON.parse(l))}catch(e){bad++;await new Promise(z=>setTimeout(z,Math.min(8000,500*bad)))}}}
 // events: a big notice when one starts, X2 next to the income while it runs
-const EVN={coins:['X2','DOUBLE COINS','Robots pay double'],signs:['5X','MORE LUCK','Gold, diamond, rainbow'],rush:['','EPIC RUSH!','More Epics on the belt']};let evE={},evQ=[],fold=0;function last2(){}
+const EVN={coins:['X2','DOUBLE COINS','Robots pay double'],signs:['5X','MORE LUCK','Gold, diamond, rainbow'],rush:['','EPIC RUSH!','More Epics on the belt'],afk:['AFK','YOU ARE AWAY','Your robots keep earning'],full:['','THE GAME IS FULL','Come back to your cabinet!']};let evE={},evQ=[],fold=0;function last2(){}
 function evTake(e){const t=performance.now();for(const k in EVN){const end=e[k]?t+e[k]*1000:0;if(end&&!(evE[k]>t))evQ.push(k);evE[k]=end}ev2=evE.coins||0;evShow()}
-function evShow(){if(!evQ.length||$('#evn'))return;const k=evQ.shift(),d=document.createElement('div'),m=Math.max(1,Math.round((evE[k]-performance.now())/60000));d.id='evn';d.className=k;d.innerHTML=`<div>${EVN[k][0]?`<u>${EVN[k][0]}</u>`:''}<p><b>${EVN[k][1]}</b>${EVN[k][2]}</p><em>${m} min</em></div>`;$('#pan').append(d);setTimeout(()=>{d.remove();evShow()},6000)}
+function evShow(){if(!evQ.length||$('#evn'))return;const k=evQ.shift(),d=document.createElement('div'),m=Math.max(1,Math.round((evE[k]-performance.now())/60000));d.id='evn';d.className=k;d.innerHTML=`<div>${EVN[k][0]?`<u>${EVN[k][0]}</u>`:''}<p><b>${EVN[k][1]}</b>${EVN[k][2]}</p>${k==='afk'?'':`<em>${m} min</em>`}</div>`;$('#pan').append(d);if(k==='full')d.style.animationDuration='14s';setTimeout(()=>{d.remove();evShow()},k==='full'?14000:6000)}
 function evs(t){const on=ev2>t,d=$('#x2');if(d.classList.contains('on')!==on){d.classList.toggle('on',on);$('#rate').classList.toggle('dbl',on)}if(on){const s=Math.ceil((ev2-t)/1000);d.lastChild.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}}
 function wall(){const t=Math.max(0,Math.ceil((stT-performance.now())/1000)),m=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   return{load:['ONE MOMENT','Your cabinet is getting ready'],wait:['ALL CABINETS TAKEN','You get the next free one'],left:['YOU LEFT THE GAME',`Your cabinet waits <b>${m}</b>`],gone:['YOU LEFT THE GAME','Your robots are safe. Come back and go on!'],kick:['YOU WERE AWAY','Somebody else wanted to play. Your robots are safe.'],off:['THE GAME IS RESTING','Please come back later']}[st]}
